@@ -848,11 +848,21 @@ thead th.ph-sticky{z-index:40;background:#f8fafc;}
 [data-theme="dark"] .ph-time.ph-h07,[data-theme="dark"] .ph-card-time.ph-h07{background:#9c6519;color:#fff;border-color:#7d5014;}
 [data-theme="dark"] .ph-time.ph-h08,[data-theme="dark"] .ph-card-time.ph-h08{background:#3a6485;color:#fff;border-color:#2c4d67;}
 [data-theme="dark"] .ph-time.ph-h11,[data-theme="dark"] .ph-card-time.ph-h11{background:#654a8c;color:#fff;border-color:#4f3a6e;}
-/* Separación entre semanas: hueco con el color de fondo de la página + línea de color al inicio de cada semana */
-.ph-table .ph-wk-start{border-left:18px solid var(--bg);box-shadow:inset 3px 0 0 var(--impulsa);}
+/* Separación entre semanas: hueco ancho con el color de fondo de la página, línea gruesa al inicio
+   y línea fina al cierre de cada semana, franja de encabezado por semana y semanas alternadas sombreadas */
+.ph-table .ph-wk-start{border-left:34px solid var(--bg);box-shadow:inset 4px 0 0 var(--impulsa);}
+.ph-table .ph-wk-end{box-shadow:inset -2px 0 0 #9fc3e6;}
+.ph-table .ph-wk-start.ph-wk-end{box-shadow:inset 4px 0 0 var(--impulsa),inset -2px 0 0 #9fc3e6;}
+.ph-table #ph-wkband th{top:0;height:30px;padding:0 8px;background:var(--impulsa);color:#fff;border-bottom:none;font-size:11px;letter-spacing:.05em;}
+.ph-table #ph-wkband th.ph-wk-alt{background:var(--impulsa-md);}
+.ph-table #ph-wkband th.ph-band-corner{background:#f8fafc;}
+.ph-table #ph-header th{top:30px;}
+.ph-band-num{font-weight:800;margin-right:8px;}
+.ph-band-fechas{font-weight:600;opacity:.9;font-size:10px;}
+[data-theme="dark"] .ph-table #ph-wkband th.ph-band-corner{background:#1e2433;}
 .ph-table tfoot td.ph-wk-start,.ph-table tbody td.ph-wk-start{background-clip:padding-box;}
-.ph-table td.ph-wk-alt,.ph-table th.ph-wk-alt{background:rgba(91,155,213,.09);}
-.ph-table thead th.ph-wk-alt{background:#e6eef9;}
+.ph-table td.ph-wk-alt,.ph-table th.ph-wk-alt{background:rgba(91,155,213,.13);}
+.ph-table thead tr#ph-header th.ph-wk-alt{background:#dfe9f6;}
 [data-theme="dark"] .ph-table td.ph-wk-alt{background:rgba(255,255,255,.03);}
 [data-theme="dark"] .ph-table thead th.ph-wk-alt{background:#222a3b;}
 [data-theme="dark"] .ph-table thead th{background:#1e2433;}
@@ -7606,7 +7616,8 @@ function phWeekClasses(days){
   days.forEach((d,i)=>{
     if(i===0 || d.getDay()===1) w++;
     num.push(w);
-    cls.push([(i>0 && d.getDay()===1)?'ph-wk-start':'', w%2===0?'ph-wk-alt':''].filter(Boolean).join(' '));
+    const finSemana = i===days.length-1 || days[i+1].getDay()===1;
+    cls.push([(i>0 && d.getDay()===1)?'ph-wk-start':'', finSemana?'ph-wk-end':'', w%2===0?'ph-wk-alt':''].filter(Boolean).join(' '));
   });
   return {cls,num};
 }
@@ -7640,8 +7651,19 @@ function phRender(){
   foot.innerHTML='<td class="ph-sticky" style="text-align:left;padding-left:16px;"><b>Presenciales 7 a 15 / 8 a 16 (mín. 5)</b><div class="ph-foot-extra">🏠 HomeOffice · 🌴 Licencia</div></td>';
   // Separación visual entre semanas: línea al empezar cada semana y semanas alternadas sombreadas
   const wkCls = phWeekClasses(days);
+  // Franja de encabezado: una celda por semana con su número y fechas
+  let band = document.getElementById('ph-wkband');
+  if (!band) { band = document.createElement('tr'); band.id = 'ph-wkband'; header.parentNode.insertBefore(band, header); }
+  let bandHTML = '<th class="ph-sticky ph-band-corner"></th>';
+  [...new Set(wkCls.num)].forEach(w => {
+    const idx = days.map((_,i)=>i).filter(i => wkCls.num[i]===w);
+    const d1 = days[idx[0]], d2 = days[idx[idx.length-1]];
+    const p2 = n => String(n).padStart(2,'0');
+    bandHTML += `<th colspan="${idx.length}" class="ph-band ${wkCls.cls[idx[0]]}"><span class="ph-band-num">SEMANA ${w}</span><span class="ph-band-fechas">${p2(d1.getDate())}/${p2(d1.getMonth()+1)} al ${p2(d2.getDate())}/${p2(d2.getMonth()+1)}</span></th>`;
+  });
+  band.innerHTML = bandHTML;
   days.forEach((wd,i)=>{
-    const lbl = (i===0 || wd.getDay()===1) ? `<span class="ph-wk-lbl">SEM ${wkCls.num[i]}</span>` : '';
+    const lbl = '';
     header.innerHTML+=`<th class="${wkCls.cls[i]}">${lbl}${['L','M','M','J','V'][wd.getDay()-1]}<br>${wd.getDate()}</th>`;
     foot.innerHTML+=`<td id="ph-cnt-${i}" class="${wkCls.cls[i]}"><span class="ph-cnt-invalid">0</span></td>`;
   });
