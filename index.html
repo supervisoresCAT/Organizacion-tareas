@@ -848,16 +848,18 @@ thead th.ph-sticky{z-index:40;background:#f8fafc;}
 [data-theme="dark"] .ph-time.ph-h07,[data-theme="dark"] .ph-card-time.ph-h07{background:#9c6519;color:#fff;border-color:#7d5014;}
 [data-theme="dark"] .ph-time.ph-h08,[data-theme="dark"] .ph-card-time.ph-h08{background:#3a6485;color:#fff;border-color:#2c4d67;}
 [data-theme="dark"] .ph-time.ph-h11,[data-theme="dark"] .ph-card-time.ph-h11{background:#654a8c;color:#fff;border-color:#4f3a6e;}
-.ph-table .ph-wk-start{border-left:3px solid var(--border);}
-.ph-table td.ph-wk-alt,.ph-table th.ph-wk-alt{background:rgba(91,155,213,.06);}
-.ph-table thead th.ph-wk-alt{background:#eef3fa;}
+/* Separación entre semanas: hueco con el color de fondo de la página + línea de color al inicio de cada semana */
+.ph-table .ph-wk-start{border-left:18px solid var(--bg);box-shadow:inset 3px 0 0 var(--impulsa);}
+.ph-table tfoot td.ph-wk-start,.ph-table tbody td.ph-wk-start{background-clip:padding-box;}
+.ph-table td.ph-wk-alt,.ph-table th.ph-wk-alt{background:rgba(91,155,213,.09);}
+.ph-table thead th.ph-wk-alt{background:#e6eef9;}
 [data-theme="dark"] .ph-table td.ph-wk-alt{background:rgba(255,255,255,.03);}
 [data-theme="dark"] .ph-table thead th.ph-wk-alt{background:#222a3b;}
 [data-theme="dark"] .ph-table thead th{background:#1e2433;}
 [data-theme="dark"] .ph-wbtn,[data-theme="dark"] .ph-wbtn-h{background:var(--card);color:var(--text);border-color:var(--border);}
 [data-theme="dark"] #ph-guards-body tr{background:transparent!important;}
 [data-theme="dark"] #ph-guards-body tr:first-child{background:rgba(0,205,148,.08)!important;}
-.ph-wk-lbl{display:block;font-size:8px;font-weight:700;color:var(--muted);letter-spacing:.04em;margin-bottom:2px;}
+.ph-wk-lbl{display:table;font-size:8.5px;font-weight:800;color:#fff;background:var(--impulsa);letter-spacing:.04em;margin:0 auto 4px;padding:1px 7px;border-radius:999px;}
 .ph-table .ph-sticky{padding:8px 12px;width:230px;}
 .ph-table .ph-week-btns{display:flex;flex-direction:column;gap:3px;margin-top:5px;}
 .ph-table .ph-wrow{display:flex;align-items:center;gap:3px;}
@@ -1627,6 +1629,7 @@ document.getElementById('p').addEventListener('keydown', evt => { if(evt.key==='
               <option value="">👥 Todos</option>
             </select>
             <button class="btn" id="rot-week-btn" onclick="rotToggleWeekOnly(this)" title="Ver solo semana actual">📅 Esta semana</button>
+            <button class="btn" id="rot-day-btn" onclick="rotToggleDayOnly(this)" title="Ver solo la rotación de hoy (si es fin de semana, el próximo día hábil)">📍 Este día</button>
             <button class="btn" onclick="rotResetOverrides()" title="Borra los ajustes manuales del mes y supervisor que estás viendo — no afecta otros meses ni supervisores">↺ Resetear</button>
             <button class="btn btn-primary" id="rot-save-btn" onclick="rotManualSave(this)" title="Confirma en el servidor los cambios que hiciste en esta sesión (cada cambio ya se guarda solo al instante)">💾 Guardar</button>
             <button class="btn btn-primary" onclick="rotRefreshOverrides(this)" title="Trae los ajustes manuales más recientes guardados por cualquier supervisor">🔄 Actualizar</button>
@@ -6762,11 +6765,14 @@ function rotSetView(v, btn) {
 function rotRender() {
   document.getElementById('rot-month-disp').textContent = `${MESES[rotMonth]} ${rotYear}`;
   const allWork = getWorkDays(rotYear, rotMonth);
-  const work = rotWeekOnly ? getWeekDays(rotYear, rotMonth) : allWork;
+  const work = rotDayOnly ? getTodayDays(rotYear, rotMonth) : rotWeekOnly ? getWeekDays(rotYear, rotMonth) : allWork;
   const supFilter = document.getElementById('rot-sup-filter')?.value || '';
   renderDuplasBanner();
   renderRotLegend();
-  if(rotView==='tabla') renderRotTabla(work, supFilter);
+  if((rotDayOnly||rotWeekOnly) && !work.length && rotView!=='resumen'){
+    document.getElementById('rot-content').innerHTML = `<div style="padding:28px;text-align:center;color:var(--muted);font-size:13px;">${rotDayOnly?'El día de hoy no cae en este mes de la rotación.':'La semana actual no cae en este mes de la rotación.'}<br><br><button class="btn btn-primary" onclick="rotGoToday()">Ir al mes actual</button></div>`;
+  }
+  else if(rotView==='tabla') renderRotTabla(work, supFilter);
   else if(rotView==='semanal') renderRotSemanal(work, supFilter);
   else renderRotResumen(allWork, supFilter);
   renderRotAlerts(allWork);
@@ -9880,15 +9886,55 @@ let rotWeekOnly = false;
 
 function rotToggleWeekOnly(btn) {
   rotWeekOnly = !rotWeekOnly;
+  if (rotWeekOnly && rotDayOnly) { rotDayOnly = false; rotPaintToggle(document.getElementById('rot-day-btn'), false); }
   btn.style.background = rotWeekOnly ? 'var(--impulsa)' : '';
   btn.style.color = rotWeekOnly ? 'white' : '';
   btn.style.borderColor = rotWeekOnly ? 'var(--impulsa)' : '';
   rotRender();
 }
 
+// ═══ VISTA SOLO "ESTE DÍA" (toggle) ═══
+let rotDayOnly = false;
+function rotPaintToggle(btn, on){
+  if(!btn) return;
+  btn.style.background = on ? 'var(--impulsa)' : '';
+  btn.style.color = on ? 'white' : '';
+  btn.style.borderColor = on ? 'var(--impulsa)' : '';
+}
+// Hoy (sin hora); si es sábado o domingo, el próximo lunes.
+function rotTargetDay(){
+  const d = new Date(); d.setHours(0,0,0,0);
+  while (d.getDay()===0 || d.getDay()===6) d.setDate(d.getDate()+1);
+  return d;
+}
+// Mes de la rotación que contiene ese día (los primeros días de un mes pueden pertenecer
+// a la última semana completa del mes anterior).
+function rotMonthOf(d){
+  const has = (y,m) => getWorkDays(y,m).some(x => x.getTime()===d.getTime());
+  if (has(d.getFullYear(), d.getMonth())) return [d.getFullYear(), d.getMonth()];
+  const p = new Date(d.getFullYear(), d.getMonth()-1, 1);
+  return [p.getFullYear(), p.getMonth()];
+}
+function rotGoToday(){
+  const [y,m] = rotMonthOf(rotTargetDay());
+  if (y!==rotYear || m!==rotMonth) { rotYear=y; rotMonth=m; rotCalCache={}; }
+  rotRender();
+}
+function rotToggleDayOnly(btn){
+  rotDayOnly = !rotDayOnly;
+  rotPaintToggle(btn, rotDayOnly);
+  if (rotDayOnly && rotWeekOnly) { rotWeekOnly = false; rotPaintToggle(document.getElementById('rot-week-btn'), false); }
+  if (rotDayOnly) rotGoToday(); else rotRender();
+}
+function getTodayDays(year, month){
+  const t = rotTargetDay().getTime();
+  return getWorkDays(year, month).filter(d => d.getTime()===t);
+}
+
 function getWeekDays(year, month) {
   // Returns only days of current week within the month
   const today = new Date();
+  today.setHours(0,0,0,0); // sin la hora: si no, el lunes (00:00) quedaba afuera de "Esta semana"
   const startOfWeek = new Date(today);
   startOfWeek.setDate(today.getDate() - (today.getDay() === 0 ? 6 : today.getDay() - 1));
   const endOfWeek = new Date(startOfWeek);
