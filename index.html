@@ -1772,7 +1772,7 @@ document.getElementById('p').addEventListener('keydown', evt => { if(evt.key==='
                 <tr><td>Martes:</td><td contenteditable="true">Alejandra Sosa y Ximena Epelbaum</td></tr>
                 <tr><td>Miércoles:</td><td contenteditable="true">Gisela Spies y Victoria Palombizio</td></tr>
                 <tr><td>Jueves:</td><td contenteditable="true">Fabricio Figueroa y Jesica Carrasco</td></tr>
-                <tr><td>Viernes:</td><td contenteditable="true">Yanina Pacheco y Sol Celli</td></tr>
+                <tr><td>Viernes:</td><td contenteditable="true">Andrea Ortiz y Sol Celli</td></tr>
               </tbody>
             </table>
           </div>
@@ -2762,7 +2762,38 @@ function setSyncStatus(status) {
 // ═══════════════════════════════════════════════════════════════
 // DATOS GLOBALES
 // ═══════════════════════════════════════════════════════════════
-const SUPERVISORS = ['Sol Celli','Lumila Perri','Alejandra Sosa','Victoria Palombizio','David Leiva','Ximena Epelbaum','Fabricio Figueroa','Jesica Carrasco','Yanina Pacheco','Marcos Cortella','Gisela Spies','Martin Paravan'];
+const SUPERVISORS = ['Sol Celli','Lumila Perri','Alejandra Sosa','Victoria Palombizio','David Leiva','Ximena Epelbaum','Fabricio Figueroa','Jesica Carrasco','Andrea Ortiz','Marcos Cortella','Gisela Spies','Martin Paravan'];
+
+// ═══ CAMBIOS DE SUPERVISOR ═══
+// Desde el 01/12/2026 Andrea Ortiz reemplaza a Yanina Pacheco: ocupa SU MISMO LUGAR en todas las
+// rotaciones (diaria, duplas, tareas anuales, sábados, horarios). Todo lo anterior a esa fecha
+// sigue figurando con el nombre de antes, así el historial queda intacto.
+const SUP_CAMBIOS = [{ antes: 'Yanina Pacheco', ahora: 'Andrea Ortiz', desde: '2026-12-01' }];
+function supFechaStr(f) {
+  if (f instanceof Date) return `${f.getFullYear()}-${String(f.getMonth()+1).padStart(2,'0')}-${String(f.getDate()).padStart(2,'0')}`;
+  f = String(f || '');
+  if (/^\d{4}-\d{2}$/.test(f)) return f + '-01';
+  return f.slice(0, 10);
+}
+// Nombre correcto de un supervisor para una fecha (Date, 'AAAA-MM-DD' o 'AAAA-MM').
+function supEnFecha(nombre, fecha) {
+  const f = supFechaStr(fecha);
+  for (const c of SUP_CAMBIOS) {
+    if (nombre === c.ahora && f < c.desde) return c.antes;
+    if (nombre === c.antes && f >= c.desde) return c.ahora;
+  }
+  return nombre;
+}
+// Para vistas que abarcan las dos fechas (ej. semana 30/11 al 04/12): "Yanina Pacheco → Andrea Ortiz"
+function supEtiquetaRango(nombre, f1, f2) {
+  const a = supEnFecha(nombre, f1), b = supEnFecha(nombre, f2);
+  return a === b ? a : `${a} → ${b}`;
+}
+// El otro nombre del mismo puesto (o null si no hubo cambio)
+function supOtroNombre(nombre) {
+  for (const c of SUP_CAMBIOS) { if (nombre === c.ahora) return c.antes; if (nombre === c.antes) return c.ahora; }
+  return null;
+}
 const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
 const DIAS_CORTO = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
 
@@ -2781,7 +2812,7 @@ const EQUIPOS_SEED_2026 = {
   'David Leiva': ['Facundo Ravelo','Natalia Machado','Martín Bolívar','Nahuel Martínez','Melisa Scatolini','Camila Capaldi','Valeria Barroso','Florencia Muga','Paula Fernández','Jonatan Murolo'],
   'Sol Celli': ['Ángeles Gonzales','Antonella Zapacostta','Gastón Sarina','Maximiliano Khoury','Belén Carello','Julieta Viñas','Cristian Romero','Nair Elías','Julieta Basabe','Florencia Jaure'],
   'Marcos Cortella': ['Bautista Courault','Ayelén Zini','Delfina Courault','Soledad Dusso','Valentina Rubiolo','Clementina Pierini','Rocío Ludueña','Sybela Franco'],
-  'Yanina Pacheco': ['Tatiana Antonini','Milagros Venturino','Abril Tallafer','Florencia Giavelli','Andrea Maurenzi','Evelina Dinapoli','Juan P. Fernández','Sebastián Benítez','Gerónimo Sovrano','Brisa Romagnoli'],
+  'Andrea Ortiz': ['Tatiana Antonini','Milagros Venturino','Abril Tallafer','Florencia Giavelli','Andrea Maurenzi','Evelina Dinapoli','Juan P. Fernández','Sebastián Benítez','Gerónimo Sovrano','Brisa Romagnoli'],
   'Victoria Palombizio': ['Stefania Alberti','Gonzalo Yieff','Micaela Carpenzano','Victoria Mendoza','Gonzalo Armua','Fiorella Mazzolari','Bruno Regazzoni','Andrea Ortiz','Paula Carpensano','Andrea Monzón'],
 };
 
@@ -2812,6 +2843,13 @@ function eqGetYearData(year) {
     }
   }
   return eqSavedData[year];
+}
+// Equipo fijo de un supervisor en un año; si el puesto cambió de nombre, usa el del otro nombre.
+function eqTeamDe(year, sup) {
+  const data = eqGetYearData(year) || {};
+  if (Array.isArray(data[sup]) && data[sup].length) return data[sup];
+  const otro = supOtroNombre(sup);
+  return (otro && Array.isArray(data[otro])) ? data[otro] : (data[sup] || []);
 }
 
 function eqChangeYear() {
@@ -3360,15 +3398,21 @@ async function monResRefreshBtn(btn) {
 // en el render en pantalla, el Excel y el PDF sin duplicar cálculos.
 function monResCollectData(year, month) {
   const mondays = monMondaysInMonth(year, month);
-  const sups = SUP_MASTER;
+  const viernes = m => { const f = new Date(m); f.setDate(f.getDate() + 4); return f; };
+  const fIni = mondays.length ? viernes(mondays[0]) : new Date(year, month, 1);
+  const fFin = mondays.length ? viernes(mondays[mondays.length - 1]) : fIni;
+  // Columna por puesto; si en el mes hubo cambio de supervisor, la etiqueta muestra ambos nombres.
+  const supsMaster = SUP_MASTER.slice();
+  const sups = supsMaster.map(s => supEtiquetaRango(s, fIni, fFin));
   const supsConDatos = new Set();
   const grand = { realizados: 0, inbox: 0, inboxConv: 0, express: 0, colaboradores: 0, errores: 0, horas: 0 };
 
   const weeks = mondays.map(monday => {
     const wk = monWeekKey(monday);
-    const cols = sups.map(sup => {
-      const { realizados, inbox, inboxConv, express, colaboradores, horas } = monStatsFor(wk, sup);
-      const errores = monGetSupExtra(wk, sup).errores || 0;
+    const cols = sups.map((sup, si) => {
+      const supDato = supEnFecha(supsMaster[si], viernes(monday)); // nombre con el que se guardó esa semana
+      const { realizados, inbox, inboxConv, express, colaboradores, horas } = monStatsFor(wk, supDato);
+      const errores = monGetSupExtra(wk, supDato).errores || 0;
       if (realizados > 0 || colaboradores > 0) supsConDatos.add(sup);
       grand.realizados += realizados; grand.colaboradores += colaboradores;
       grand.inbox += inbox; grand.inboxConv += inboxConv; grand.express += express;
@@ -3768,8 +3812,12 @@ function monRender() {
   }
 
   if (!monSelectedSup) monSelectedSup = currentSupUser || SUP_MASTER[0] || '';
+  // Cambio de supervisor: en semanas anteriores a dic/2026 figura el nombre de antes.
+  monSelectedSup = supEnFecha(monSelectedSup, friday);
   if (sel) {
-    sel.innerHTML = SUP_MASTER.map(s => `<option value="${licEsc(s)}" ${s===monSelectedSup?'selected':''}>${licEsc(s)}</option>`).join('');
+    const supsSemana = SUP_MASTER.map(s => supEnFecha(s, friday));
+    if (monSelectedSup && !supsSemana.includes(monSelectedSup)) supsSemana.push(monSelectedSup);
+    sel.innerHTML = supsSemana.map(s => `<option value="${licEsc(s)}" ${s===monSelectedSup?'selected':''}>${licEsc(s)}</option>`).join('');
   }
 
   const key = monWeekKey(monWeekMonday);
@@ -3778,7 +3826,7 @@ function monRender() {
   const sup = monSelectedSup;
   // Lectura PURA para las filas cerradas: no modifica nada en memoria.
   const supRaw = (monSavedData[key] || {})[sup] || {};
-  const teamFijo = (eqGetYearData(wYear)[sup]) || [];
+  const teamFijo = eqTeamDe(wYear, sup);
   // Auxiliares sumados solo para esta semana (cobertura de vacaciones). Si alguno ya está
   // en el equipo fijo, no se duplica.
   const fijoLc = new Set(teamFijo.map(n => n.toLowerCase()));
@@ -4338,7 +4386,7 @@ async function monDoAddAuxiliar(input, soloSemana) {
   if (soloSemana) {
     const sup = monSelectedSup;
     const key = monWeekKey(monWeekMonday);
-    const fijo = eqGetYearData(year)[sup] || [];
+    const fijo = eqTeamDe(year, sup);
     if (fijo.some(n => n.toLowerCase() === name.toLowerCase())) {
       alert(`"${name}" ya está en el equipo fijo de ${sup}`);
       return;
@@ -4623,7 +4671,7 @@ const SUP_PALETTE = ['#FF6B6B','#4ECDC4','#FFD166','#6C5CE7','#00B894','#FD79A8'
 // Lista MAESTRA de supervisores para Licencias / Day Off / Capacitaciones — editable
 // desde la propia app (agregar/quitar), independiente de SUPERVISORS (que se usa para
 // la rotación diaria y no se toca acá para no afectar ese módulo).
-let SUP_MASTER = ['Alejandra Sosa','Lumila Perri','Marcos Cortella','Martin Paravan','Yanina Pacheco','Victoria Palombizio','Ximena Epelbaum','Sol Celli','Jesica Carrasco','Gisela Spies','Fabricio Figueroa','David Leiva'];
+let SUP_MASTER = ['Alejandra Sosa','Lumila Perri','Marcos Cortella','Martin Paravan','Andrea Ortiz','Victoria Palombizio','Ximena Epelbaum','Sol Celli','Jesica Carrasco','Gisela Spies','Fabricio Figueroa','David Leiva'];
 
 async function supMasterSave() {
   await sbUpsert('js_dist_anual', {key:'sup_master_list', data:JSON.stringify(SUP_MASTER), updated_at:new Date().toISOString()});
@@ -6548,7 +6596,7 @@ const DUPLAS_BASE = [
   ['Alejandra Sosa','Ximena Epelbaum'],
   ['Gisela Spies','Victoria Palombizio'],
   ['Fabricio Figueroa','Jesica Carrasco'],
-  ['Yanina Pacheco','Sol Celli'],
+  ['Andrea Ortiz','Sol Celli'],
 ];
 
 function getDuplasForMonth(year, month) {
@@ -6747,7 +6795,7 @@ function buildRotCal(year, month) {
 
 function getRotRole(sup, date) {
   const fd=fmtDate(date);
-  const ovKey=`${sup}|${fd}`;
+  const ovKey=`${supEnFecha(sup,fd)}|${fd}`;
   if(rotOverrides[ovKey]!==undefined){const rid=rotOverrides[ovKey];return rid?ROLES.find(r=>r.id===rid):null;}
   // Usamos el mes que se está mostrando (rotYear/rotMonth) y no el mes real
   // de la fecha, porque los últimos días de la semana pueden pertenecer al
@@ -6812,9 +6860,10 @@ function renderRotTabla(work, supFilter='') {
   days.forEach(d=>{const hol=isHoliday(d);html+=`<th class="col-day${hol?' feriado-head':''}" onclick="rotToggleFeriado('${fmtDate(d)}')" title="${hol?'Feriado — tocá para quitarlo':'Tocá para marcar este día como feriado'}">${DIAS_CORTO[d.getDay()]}<br><span style="font-size:9px;font-weight:400;opacity:.75">${d.getDate()} ${MESES[d.getMonth()].slice(0,3)}</span>${hol?' ✶':''}</th>`;});
   html+=`</tr></thead><tbody>`;
   const supsToShow = supFilter ? SUPERVISORS.filter(s=>s===supFilter) : SUPERVISORS;
+  const supLbl = s => days.length ? supEtiquetaRango(s, days[0], days[days.length-1]) : s;
   supsToShow.forEach(sup=>{
     const isMe = currentSupUser && sup === currentSupUser;
-    html+=`<tr style="${isMe?'outline:2px solid var(--impulsa);outline-offset:-1px;border-radius:0;':''}" ><td class="col-sup" style="${isMe?'background:#e0f2f0!important;font-weight:800;':''}">${isMe?'⭐ ':''}${sup}</td>`;
+    html+=`<tr style="${isMe?'outline:2px solid var(--impulsa);outline-offset:-1px;border-radius:0;':''}" ><td class="col-sup" style="${isMe?'background:#e0f2f0!important;font-weight:800;':''}">${isMe?'⭐ ':''}${supLbl(sup)}</td>`;
     days.forEach(d=>{
       const fd=fmtDate(d);
       const r=getRotRole(sup,d);
@@ -6842,11 +6891,11 @@ function renderRotTabla(work, supFilter='') {
   let cardsHtml = '<div class="rot-cards">';
   supsToShow.forEach(sup => {
     const isMe = currentSupUser && sup === currentSupUser;
-    const ini = sup.split(' ').map(p=>p[0]).slice(0,2).join('');
+    const ini = supLbl(sup).split(' → ').pop().split(' ').map(p=>p[0]).slice(0,2).join('');
     cardsHtml += `<div class="rot-card" style="${isMe?'border:2px solid var(--impulsa);':''}">
       <div class="rot-card-header">
         <span style="width:32px;height:32px;border-radius:50%;background:#dbeafe;color:#1e3a8a;font-size:10px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">${ini}</span>
-        <div><div class="rot-card-name">${isMe?'⭐ ':''}${sup}</div></div>
+        <div><div class="rot-card-name">${isMe?'⭐ ':''}${supLbl(sup)}</div></div>
       </div>
       <div class="rot-card-days">`;
     work.forEach(d => {
@@ -6884,7 +6933,7 @@ function renderRotSemanal(work, supFilter='') {
     const supsToShow = supFilter ? SUPERVISORS.filter(s=>s===supFilter) : SUPERVISORS;
     supsToShow.forEach(sup=>{
       const isMe = currentSupUser && sup === currentSupUser;
-      html+=`<tr><td class="col-sup" style="${isMe?'background:#e0f2f0!important;font-weight:800;':''}">${isMe?'⭐ ':''}${sup}</td>`;
+      html+=`<tr><td class="col-sup" style="${isMe?'background:#e0f2f0!important;font-weight:800;':''}">${isMe?'⭐ ':''}${supEtiquetaRango(sup,s[0],s[s.length-1])}</td>`;
       s.forEach(d=>{
         const fd=fmtDate(d);
         const r=getRotRole(sup,d);
@@ -6915,7 +6964,7 @@ function renderRotResumen(work, supFilter='') {
     const licCnt = days.filter(d=>getRotRole(sup,d)?.id==='licencia').length;
     const workDays = days.filter(d=>{const rid=getRotRole(sup,d)?.id; return rid&&rid!=='licencia'&&!['guardia-a','guardia-b'].includes(rid);}).length;
     const totalLabel = licCnt>0 ? `${workDays} <span style="font-size:10px;color:var(--muted);font-weight:500">(${licCnt} lic.)</span>` : `${workDays}`;
-    html+=`<div class="res-card" style="${isMe?'border:2px solid var(--impulsa);':''}"><div class="res-head"><span class="res-name">${isMe?'⭐ ':''}${sup}</span><span class="res-total">${totalLabel}</span></div><div class="res-bars">`;
+    html+=`<div class="res-card" style="${isMe?'border:2px solid var(--impulsa);':''}"><div class="res-head"><span class="res-name">${isMe?'⭐ ':''}${work.length?supEtiquetaRango(sup,work[0],work[work.length-1]):sup}</span><span class="res-total">${totalLabel}</span></div><div class="res-bars">`;
     ROLES_RESUMEN.forEach(role=>{
       const cnt=days.filter(d=>getRotRole(sup,d)?.id===role.id).length;
       const pct=Math.round((cnt/Math.max(maxPerRole,1))*100);
@@ -6958,6 +7007,7 @@ function renderRotAlerts(work) {
 
 // Modal rotación
 function rotOpenModal(sup, fd) {
+  sup=supEnFecha(sup,fd); // los ajustes se guardan con el nombre que corresponde a ese día
   rotModalSup=sup; rotModalDate=fd; rotSelectedRole=rotOverrides[`${sup}|${fd}`]||null;
   const d=new Date(fd+'T12:00:00');
   document.getElementById('rot-modal-title').textContent=sup;
@@ -7214,22 +7264,27 @@ function rotExportPDF() {
 // ═══════════════════════════════════════════════════════════════
 // ══ MÓDULO 2: DISTRIBUCIÓN ANUAL ══
 // ═══════════════════════════════════════════════════════════════
-const DA_SUPS=['Fabricio Figueroa','Gisela Spies','Martin Paravan','Jesica Carrasco','Lumila Perri','Alejandra Sosa','David Leiva','Victoria Palombizio','Sol Celli','Ximena Epelbaum','Yanina Pacheco','Marcos Cortella'];
+const DA_SUPS=['Fabricio Figueroa','Gisela Spies','Martin Paravan','Jesica Carrasco','Lumila Perri','Alejandra Sosa','David Leiva','Victoria Palombizio','Sol Celli','Ximena Epelbaum','Andrea Ortiz','Marcos Cortella'];
 const DA_N=DA_SUPS.length;
 
 function daGetCascada(mesIndex, year) {
   const yOff=year-2026, base=(yOff*5)+mesIndex;
   const patrones=[[0,1,4,7],[0,2,5,8],[0,3,6,9],[0,1,7,10]];
   const p=patrones[Math.abs(yOff)%patrones.length];
-  return {h:DA_SUPS[(base+p[0])%DA_N],tc1:DA_SUPS[(base+p[1])%DA_N],tc2:DA_SUPS[(base+p[2])%DA_N],ts:DA_SUPS[(base+p[3])%DA_N]};
+  const f=new Date(year,mesIndex,1), nm=i=>supEnFecha(DA_SUPS[i%DA_N],f);
+  return {h:nm(base+p[0]),tc1:nm(base+p[1]),tc2:nm(base+p[2]),ts:nm(base+p[3])};
 }
 
 let daEditMode=false;
 document.getElementById('da-edit-mode').onchange=function(){daEditMode=this.checked;daRender();};
 
 function daMakeSel(id, value, cls) {
+  // id = rAAAA_M_rol → las opciones usan el nombre que corresponde a ese mes
+  const mm=/^r(\d{4})_(\d+)_/.exec(id||'');
+  const opts=mm?DA_SUPS.map(s=>supEnFecha(s,new Date(+mm[1],+mm[2],1))):DA_SUPS.slice();
+  if(value&&!opts.includes(value)) opts.push(value);
   return `<select class="sel-da ${cls}" id="${id}" onchange="daUpdateResumen()">
-    ${DA_SUPS.map(s=>`<option value="${s}" ${s===value?'selected':''}>${s}</option>`).join('')}
+    ${opts.map(s=>`<option value="${s}" ${s===value?'selected':''}>${s}</option>`).join('')}
   </select>`;
 }
 
@@ -7410,14 +7465,17 @@ function daGetValues() {
 function daUpdateResumen() {
   const year=parseInt(document.getElementById('da-year').value);
   const rows=daGetValues(), cnt={};
-  DA_SUPS.forEach(s=>cnt[s]={total:0,tags:[]});
+  // En el año del cambio aparecen los dos nombres (cada uno con lo suyo)
+  const daNombres=[]; DA_SUPS.forEach(s=>{const a=supEnFecha(s,new Date(year,0,1)),b=supEnFecha(s,new Date(year,11,1));[a,b].forEach(n=>{if(!daNombres.includes(n))daNombres.push(n);});});
+  rows.forEach(r=>[r.h,r.tc1,r.tc2,r.ts].forEach(n=>{if(n&&!daNombres.includes(n))daNombres.push(n);}));
+  daNombres.forEach(s=>cnt[s]={total:0,tags:[]});
   rows.forEach(r=>{
     const nm=MESES[r.mes].substring(0,3);
     const add=(name,tcls,lbl)=>{if(cnt[name]){cnt[name].total++;cnt[name].tags.push(`<span class="tag ${tcls}">${lbl}·${nm}</span>`);}};
     add(r.h,'tag-h','H');add(r.tc1,'tag-tc','TC');add(r.tc2,'tag-tc','TC');add(r.ts,'tag-ts','TS');
   });
   const grid=document.getElementById('da-res-grid'); grid.innerHTML='';
-  DA_SUPS.forEach(s=>{
+  daNombres.forEach(s=>{
     grid.innerHTML+=`<div class="da-res-card"><div class="da-res-head"><span class="da-res-name">${s}</span><span class="da-res-total">${cnt[s].total}</span></div><div class="da-res-tags">${cnt[s].tags.join('')}</div></div>`;
   });
 }
@@ -7458,20 +7516,24 @@ const SAB_SEED_2026=new Date(2026,0,3);
 
 // A partir del 02/01/2027: rotación fija e indefinida, 12 semanas entre guardias para todos.
 // Licencias y feriados NO se contemplan acá: se ajustan a mano en la pantalla.
-// Martin - Lumila - David - Yanina - Fabricio - Gisela - Sol - Jesica - Victoria - Alejandra - Marcos - Ximena
-const SAB_SUPS_2027=['Martin Paravan','Lumila Perri','David Leiva','Yanina Pacheco','Fabricio Figueroa','Gisela Spies','Sol Celli','Jesica Carrasco','Victoria Palombizio','Alejandra Sosa','Marcos Cortella','Ximena Epelbaum'];
+// Martin - Lumila - David - Andrea (antes Yanina) - Fabricio - Gisela - Sol - Jesica - Victoria - Alejandra - Marcos - Ximena
+const SAB_SUPS_2027=['Martin Paravan','Lumila Perri','David Leiva','Andrea Ortiz','Fabricio Figueroa','Gisela Spies','Sol Celli','Jesica Carrasco','Victoria Palombizio','Alejandra Sosa','Marcos Cortella','Ximena Epelbaum'];
 const SAB_SEED_2027=new Date(2027,0,2);
 const SAB_CUTOVER=new Date(2027,0,2);
 
-const SAB_SUPS=SAB_SUPS_2026; // lista completa de nombres, usada para poblar los <select> y el resumen
+let SAB_SUPS=SAB_SUPS_2026; // lista completa de nombres, usada para poblar los <select> y el resumen (se ajusta por año)
+function sabSupsDe(year){
+  const l=[]; (year>=2027?SAB_SUPS_2027:SAB_SUPS_2026).forEach(s=>[supEnFecha(s,new Date(year,0,1)),supEnFecha(s,new Date(year,11,31))].forEach(n=>{if(!l.includes(n))l.push(n);}));
+  return l;
+}
 
 function sabGetSup(targetDate) {
   if(targetDate.getTime()>=SAB_CUTOVER.getTime()){
     const diff=Math.round((targetDate.getTime()-SAB_SEED_2027.getTime())/(7*24*60*60*1000));
-    return SAB_SUPS_2027[((diff%SAB_SUPS_2027.length)+SAB_SUPS_2027.length)%SAB_SUPS_2027.length];
+    return supEnFecha(SAB_SUPS_2027[((diff%SAB_SUPS_2027.length)+SAB_SUPS_2027.length)%SAB_SUPS_2027.length],targetDate);
   }
   const diff=Math.round((targetDate.getTime()-SAB_SEED_2026.getTime())/(7*24*60*60*1000));
-  return SAB_SUPS_2026[((diff%SAB_SUPS_2026.length)+SAB_SUPS_2026.length)%SAB_SUPS_2026.length];
+  return supEnFecha(SAB_SUPS_2026[((diff%SAB_SUPS_2026.length)+SAB_SUPS_2026.length)%SAB_SUPS_2026.length],targetDate);
 }
 
 let sabSavedData={};
@@ -7479,6 +7541,8 @@ let sabSavedData={};
 async function sabRender() {
   const year=parseInt(document.getElementById('sab-year').value);
   const saved=sabSavedData[year]||{sab:{},fer:[]};
+  SAB_SUPS=sabSupsDe(year);
+  Object.values(saved.sab||{}).concat((saved.fer||[]).map(f=>f.resp)).forEach(n=>{if(n&&!SAB_SUPS.includes(n))SAB_SUPS=SAB_SUPS.concat(n);});
   const grid=document.getElementById('sab-grid'); grid.innerHTML='';
   MESES.forEach((mes,mi)=>{
     const card=document.createElement('div'); card.className='sab-card';
@@ -7578,9 +7642,17 @@ let phSupervisores=[
   {n:'Jesica Carrasco',  d:'Fabricio Figueroa',     g:'B',h:'08:00 a 16:00'},
   {n:'Lumila Perri',     d:'David Leiva',           g:'A',h:'07:00 a 15:00'},
   {n:'David Leiva',      d:'Lumila Perri',          g:'B',h:'07:00 a 15:00'},
-  {n:'Yanina Pacheco',   d:'Sol Celli',             g:'A',h:'08:00 a 16:00'},
-  {n:'Sol Celli',        d:'Yanina Pacheco',        g:'B',h:'08:00 a 16:00'},
+  {n:'Andrea Ortiz',     d:'Sol Celli',             g:'A',h:'08:00 a 16:00'},
+  {n:'Sol Celli',        d:'Andrea Ortiz',          g:'B',h:'08:00 a 16:00'},
 ];
+const PH_NOMBRES_BASE = phSupervisores.map(s=>s.n);
+// Pone en cada fila el nombre que corresponde al mes elegido (cambio de supervisor desde dic/2026)
+function phAplicarNombresMes(ym){
+  phSupervisores.forEach((s,i)=>{
+    s.n = supEnFecha(PH_NOMBRES_BASE[i], ym);
+    if (supOtroNombre(s.d)) s.d = supEnFecha(s.d, ym);
+  });
+}
 const phHorarios=['07:00 a 15:00','08:00 a 16:00','11:00 a 19:00','-'];
 // Clase de color por franja horaria (en pantalla y en las tarjetas del celu)
 const PH_HOR_CLASS = {'07:00 a 15:00':'ph-h07','08:00 a 16:00':'ph-h08','11:00 a 19:00':'ph-h11'};
@@ -7642,6 +7714,7 @@ function phChangeMonth(inp){
 }
 function phRender(){
   const [y,m]=document.getElementById('ph-month').value.split('-');
+  phAplicarNombresMes(`${y}-${m}`);
   let days=phGetMonthDays(parseInt(y),parseInt(m));
   phCurrentDays = days;
   const header=document.getElementById('ph-header');
@@ -7879,7 +7952,7 @@ async function phSave(sinConfirmar){
 
 function phLoadSaved(month){
   const saved=phSavedData[month];if(!saved)return;
-  if(saved.duplas)saved.duplas.forEach((d,i)=>{if(phSupervisores[i])phSupervisores[i].d=d;const inp=document.getElementById(`ph-dup-${i}`);if(inp)inp.value=d;});
+  if(saved.duplas)saved.duplas.forEach((d,i)=>{d=supOtroNombre(d)?supEnFecha(d,month):d;if(phSupervisores[i])phSupervisores[i].d=d;const inp=document.getElementById(`ph-dup-${i}`);if(inp)inp.value=d;});
   saved.states.forEach(item=>{
     const st=document.getElementById(`ph-st-${item.sIdx}-${item.dIdx}`),tm=document.getElementById(`ph-tm-${item.sIdx}-${item.dIdx}`);
     if(st){st.className=item.stClass;st.innerText=item.stText;}
