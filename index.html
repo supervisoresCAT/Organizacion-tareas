@@ -8,8 +8,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Org Supers">
 <meta name="theme-color" content="#00554e">
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2213%22%20fill%3D%22%233d6fa0%22/%3E%3Ctext%20x%3D%2232%22%20y%3D%2245%22%20font-family%3D%22Arial%2C%20Helvetica%2C%20sans-serif%22%20font-size%3D%2236%22%20font-weight%3D%22900%22%20fill%3D%22%23ffffff%22%20text-anchor%3D%22middle%22%3EJS%3C/text%3E%3C/svg%3E">
-<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2213%22%20fill%3D%22%233d6fa0%22/%3E%3Ctext%20x%3D%2232%22%20y%3D%2245%22%20font-family%3D%22Arial%2C%20Helvetica%2C%20sans-serif%22%20font-size%3D%2236%22%20font-weight%3D%22900%22%20fill%3D%22%23ffffff%22%20text-anchor%3D%22middle%22%3EJS%3C/text%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2228%22%20fill%3D%22none%22%20stroke%3D%22%234169e1%22%20stroke-width%3D%225%22/%3E%3Ctext%20x%3D%2232%22%20y%3D%2244%22%20font-family%3D%22sans-serif%22%20font-size%3D%2228%22%20font-weight%3D%22800%22%20font-style%3D%22italic%22%20fill%3D%22%234169e1%22%20text-anchor%3D%22middle%22%3EJS%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2228%22%20fill%3D%22none%22%20stroke%3D%22%234169e1%22%20stroke-width%3D%225%22/%3E%3Ctext%20x%3D%2232%22%20y%3D%2244%22%20font-family%3D%22sans-serif%22%20font-size%3D%2228%22%20font-weight%3D%22800%22%20font-style%3D%22italic%22%20fill%3D%22%234169e1%22%20text-anchor%3D%22middle%22%3EJS%3C/text%3E%3C/svg%3E">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root {
@@ -1092,9 +1092,12 @@ button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 }
 
 /* ── LANDING ── */
-@keyframes meshShift {
-  0%,100% { background-position: 0% 0%, 100% 0%, 50% 100%, 0 0; }
-  50% { background-position: 12% 8%, 88% 12%, 46% 92%, 0 0; }
+@keyframes meshFluid {
+  0%   { background-position: 0% 0%, 100% 0%, 100% 100%, 0% 100%, 0 0; }
+  25%  { background-position: 100% 0%, 100% 100%, 0% 100%, 0% 0%, 0 0; }
+  50%  { background-position: 100% 100%, 0% 100%, 0% 0%, 100% 0%, 0 0; }
+  75%  { background-position: 0% 100%, 0% 0%, 100% 0%, 100% 100%, 0 0; }
+  100% { background-position: 0% 0%, 100% 0%, 100% 100%, 0% 100%, 0 0; }
 }
 @keyframes landingIn{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
 @keyframes alertPulse{0%,100%{box-shadow:0 0 0 0 rgba(251,191,36,.35);}50%{box-shadow:0 0 0 6px rgba(251,191,36,0);}}
@@ -1103,12 +1106,13 @@ button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
   position:fixed;top:0;left:0;width:100%;height:100%;
   display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
   background:
-    radial-gradient(circle at 15% 20%, rgba(108,92,231,.55) 0%, transparent 45%),
-    radial-gradient(circle at 85% 12%, rgba(0,205,148,.45) 0%, transparent 45%),
-    radial-gradient(circle at 50% 100%, rgba(91,155,213,.55) 0%, transparent 55%),
-    linear-gradient(160deg,#1a2340 0%,#232f57 100%);
-  background-size:140% 140%,140% 140%,140% 140%,100% 100%;
-  animation:meshShift 20s ease-in-out infinite;
+    radial-gradient(circle at center, rgba(91, 155, 213, 0.65) 0%, transparent 55%),   /* Azul Impulsa */
+    radial-gradient(circle at center, rgba(0, 205, 148, 0.55) 0%, transparent 55%),    /* Verde Avanza */
+    radial-gradient(circle at center, rgba(182, 136, 234, 0.55) 0%, transparent 55%),  /* Violeta Conecta */
+    radial-gradient(circle at center, rgba(243, 156, 18, 0.45) 0%, transparent 55%),   /* Naranja Save */
+    linear-gradient(160deg, #1a2340 0%, #232f57 100%);
+  background-size: 200% 200%, 200% 200%, 200% 200%, 200% 200%, 100% 100%;
+  animation: meshFluid 24s ease-in-out infinite;
   padding:36px 20px 40px;box-sizing:border-box;
   z-index:9999;overflow-y:auto;
   -webkit-overflow-scrolling:touch;
@@ -1338,54 +1342,322 @@ button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 }
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+
+<style>
+/* ── MODO LITE (Optimizado para Home Office / VPN) ── */
+body.lite-mode, body.lite-mode * {
+  animation: none !important;
+  transition: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+}
+body.lite-mode {
+  background: #141824 !important;
+}
+body.lite-mode .sidebar {
+  background: #1a2340 !important;
+}
+body.lite-mode .landing-page {
+  background: #1a2340 !important;
+}
+body.lite-mode #loginOverlay {
+  background: #1a2340 !important;
+}
+body.lite-mode .card, body.lite-mode .modal-box, body.lite-mode .stat-card {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+}
+[data-theme="dark"] body.lite-mode .card, [data-theme="dark"] body.lite-mode .modal-box {
+  background: #1e2433 !important;
+}
+</style>
 </head>
 <body>
 
 <style>
-#loginOverlay{position:fixed;inset:0;
+/* ── FONDOS Y TARJETAS ── */
+#loginOverlay {
+  position: fixed; inset: 0;
   background:
-    radial-gradient(circle at 15% 20%, rgba(108,92,231,.55) 0%, transparent 45%),
-    radial-gradient(circle at 85% 12%, rgba(0,205,148,.45) 0%, transparent 45%),
-    radial-gradient(circle at 50% 100%, rgba(91,155,213,.55) 0%, transparent 55%),
-    linear-gradient(160deg,#1a2340 0%,#232f57 100%);
-  background-size:140% 140%,140% 140%,140% 140%,100% 100%;
-  animation:meshShift 20s ease-in-out infinite;
-  display:flex;align-items:center;justify-content:center;z-index:99999;font-family:'Inter','Segoe UI',sans-serif;padding:20px;}
-#loginBox{background:#fff;padding:32px 28px;border-radius:18px;box-shadow:0 20px 50px rgba(0,0,0,.3);width:100%;max-width:320px;text-align:center;}
-#loginBox .lb-logo{background:var(--impulsa,#5b9bd5);color:#fff;width:44px;height:44px;border-radius:12px;font-weight:800;font-size:16px;display:flex;align-items:center;justify-content:center;margin:0 auto 14px;}
-#loginBox h2{font-size:16px;font-weight:700;color:#1e293b;margin-bottom:4px;}
-#loginBox .lb-sub{font-size:11.5px;color:#64748b;margin-bottom:18px;line-height:1.4;}
-#loginBox input{width:100%;padding:10px 12px;margin:6px 0;border:1px solid #e2e8f0;border-radius:10px;font-size:13px;font-family:inherit;outline:none;transition:.15s;}
-#loginBox input:focus{border-color:var(--impulsa,#5b9bd5);box-shadow:0 0 0 3px rgba(91,155,213,.12);}
-#loginBox button{width:100%;padding:11px;margin-top:10px;border:none;border-radius:10px;background:var(--impulsa,#5b9bd5);color:#fff;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;transition:.15s;}
-#loginBox button:hover{background:var(--impulsa-md,#47799f);}
-#loginBox #e{color:#e74c3c;font-size:11px;margin-top:8px;min-height:14px;}
+    radial-gradient(circle at center, rgba(91, 155, 213, 0.65) 0%, transparent 55%),
+    radial-gradient(circle at center, rgba(0, 205, 148, 0.55) 0%, transparent 55%),
+    radial-gradient(circle at center, rgba(182, 136, 234, 0.55) 0%, transparent 55%),
+    radial-gradient(circle at center, rgba(243, 156, 18, 0.45) 0%, transparent 55%),
+    linear-gradient(160deg, #1a2340 0%, #232f57 100%);
+  background-size: 200% 200%, 200% 200%, 200% 200%, 200% 200%, 100% 100%;
+  animation: meshFluid 24s ease-in-out infinite;
+  display: flex; align-items: center; justify-content: center;
+  z-index: 99999; font-family: 'Inter', 'Segoe UI', sans-serif; padding: 20px;
+  transition: opacity 0.4s ease, visibility 0.4s ease;
+}
+
+@keyframes meshFluid {
+  0%   { background-position: 0% 0%, 100% 0%, 100% 100%, 0% 100%, 0 0; }
+  25%  { background-position: 100% 0%, 100% 100%, 0% 100%, 0% 0%, 0 0; }
+  50%  { background-position: 100% 100%, 0% 100%, 0% 0%, 100% 0%, 0 0; }
+  75%  { background-position: 0% 100%, 0% 0%, 100% 0%, 100% 100%, 0 0; }
+  100% { background-position: 0% 0%, 100% 0%, 100% 100%, 0% 100%, 0 0; }
+}
+
+#loginBox {
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(24px) saturate(190%);
+  -webkit-backdrop-filter: blur(24px) saturate(190%);
+  padding: 34px 28px 28px;
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 25px 60px rgba(15, 23, 42, 0.32), 0 0 0 1px rgba(255, 255, 255, 0.45) inset;
+  width: 100%; max-width: 325px; text-align: center;
+  box-sizing: border-box;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+#loginBox.shake {
+  animation: shakeBox 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@keyframes shakeBox {
+  10%, 90% { transform: translate3d(-2px, 0, 0); }
+  20%, 80% { transform: translate3d(4px, 0, 0); }
+  30%, 50%, 70% { transform: translate3d(-5px, 0, 0); }
+  40%, 60% { transform: translate3d(5px, 0, 0); }
+}
+
+#loginBox h2 { font-size: 16.5px; font-weight: 800; color: #1e293b; margin-bottom: 2px; }
+#loginBox .lb-sub { font-size: 11.5px; color: #64748b; margin-bottom: 16px; line-height: 1.4; font-weight: 500; }
+
+.login-field {
+  position: relative; width: 100%; margin: 8px 0; box-sizing: border-box;
+}
+
+#loginBox input {
+  width: 100%; padding: 11px 14px;
+  box-sizing: border-box;
+  border: 1.5px solid rgba(226, 232, 240, 0.95);
+  background: rgba(255, 255, 255, 0.9);
+  border-radius: 12px; font-size: 13px; font-family: inherit;
+  outline: none; transition: border-color .2s, box-shadow .2s, background .2s;
+  color: #1e293b;
+}
+
+#loginBox input:focus {
+  border-color: #5b9bd5;
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(91, 155, 213, 0.16);
+}
+
+.pwd-toggle-btn {
+  position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+  background: none; border: none; cursor: pointer; color: #94a3b8;
+  padding: 5px; display: flex; align-items: center; justify-content: center;
+  transition: color 0.15s ease; width: 28px; height: 28px;
+}
+.pwd-toggle-btn:hover { color: #5b9bd5; }
+.pwd-toggle-btn svg { width: 16px !important; height: 16px !important; max-width: 16px; max-height: 16px; }
+
+.caps-warning {
+  display: none; align-items: center; justify-content: center; gap: 5px;
+  font-size: 11px; font-weight: 600; color: #b45309; background: #fef3c7;
+  border: 1px solid #fde68a; border-radius: 8px; padding: 5px 8px;
+  margin-top: 4px;
+}
+.caps-warning.show { display: flex; }
+.caps-warning svg { width: 12px !important; height: 12px !important; flex-shrink: 0; }
+
+#loginBox #e {
+  color: #e74c3c; font-size: 11.5px; font-weight: 600;
+  margin-top: 10px; min-height: 16px;
+}
+
+/* ── BOTÓN SNAKE (ESTILO ADMINISTRADOR EXACTO) ── */
+@property --angle { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
+
+#loginBox .btn-snake-container {
+  margin-top: 15px; position: relative; width: 100%; height: 48px; border-radius: 24px; 
+  background: conic-gradient(from var(--angle), transparent 10%, #00cd94 40%, #5b9bd5 60%, #b688ea 90%, transparent 100%), #0f152b;
+  padding: 2px; animation: rotateBorder 3s linear infinite; box-shadow: 0 4px 18px rgba(26, 35, 64, 0.25);
+  box-sizing: border-box;
+  transition: all 0.3s ease;
+}
+
+@keyframes rotateBorder { 0% { --angle: 0deg; } 100% { --angle: 360deg; } }
+
+#loginBox button.btn-snake {
+  width: 100%; height: 100%; background: #0f152b; border-radius: 22px; border: none; color: #a3b8d6; 
+  font-size: 14.5px; font-weight: 600; letter-spacing: 0.3px; cursor: pointer; font-family: inherit;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  transition: color .2s ease, background .2s ease; box-sizing: border-box;
+}
+
+#loginBox button.btn-snake:hover:not(:disabled) { background: #151d38; color: #fff; }
+
+/* Control absoluto del tamaño del SVG dentro del botón para evitar estiramientos */
+#loginBox button.btn-snake svg {
+  width: 16px !important; height: 16px !important;
+  max-width: 16px !important; max-height: 16px !important;
+  min-width: 16px; min-height: 16px;
+  flex-shrink: 0;
+  fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.btn-spinner {
+  display: none; width: 18px; height: 18px; border: 2.2px solid rgba(255,255,255,0.25);
+  border-top-color: #00cd94; border-radius: 50%;
+  animation: spin 0.75s linear infinite; flex-shrink: 0;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+#loginBox .btn-snake-container.loading button.btn-snake { cursor: default; }
+#loginBox .btn-snake-container.loading .btn-text,
+#loginBox .btn-snake-container.loading svg.btn-icon { display: none !important; }
+#loginBox .btn-snake-container.loading .btn-spinner { display: block; }
+
+#loginBox .btn-snake-container.success {
+  background: #00cd94; box-shadow: 0 0 25px rgba(0, 205, 148, 0.55);
+}
+#loginBox .btn-snake-container.success button.btn-snake {
+  background: #00966d; color: #ffffff;
+}
+#loginBox .btn-snake-container.success .btn-text,
+#loginBox .btn-snake-container.success .btn-spinner,
+#loginBox .btn-snake-container.success svg.btn-icon { display: none !important; }
+#loginBox .btn-snake-container.success svg.btn-check { display: inline-block !important; }
+
+svg.btn-check {
+  display: none !important;
+  stroke: #fff !important; stroke-width: 2.5 !important;
+  animation: checkPop 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+}
+@keyframes checkPop { 0% { transform: scale(0.4); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
 </style>
+
 <div id="loginOverlay">
   <div id="loginBox">
-    <div class="lb-logo">JS</div>
+    <div style="display: flex; justify-content: center; align-items: center; width: 100%; margin: 0 auto 16px;">
+      <img src="https://jerarquicos.com/wp-content/uploads/2024/01/jerarquicos-logo.svg" 
+           alt="Jerárquicos Salud" 
+           style="width: 100%; max-width: 210px; height: auto; max-height: 40px; object-fit: contain; display: block; filter: none;">
+    </div>    
     <h2>Acceso Supervisores</h2>
-    <div class="lb-sub">Jerárquicos Salud · Organización Supers</div>
-    <input id="u" placeholder="Usuario" autocomplete="username">
-    <input id="p" type="password" placeholder="Contraseña" autocomplete="current-password">
-    <button onclick="login()">Ingresar</button>
+    <div class="lb-sub">Organización Supers</div>
+
+    <div class="login-field">
+      <input id="u" placeholder="Usuario" autocomplete="username" onkeydown="if(event.key==='Enter') document.getElementById('p').focus()">
+    </div>
+
+    <div class="login-field">
+      <input id="p" type="password" placeholder="Contraseña" autocomplete="current-password" onkeydown="if(event.key==='Enter') login()">
+      <button type="button" class="pwd-toggle-btn" onclick="togglePasswordVisibility()" title="Mostrar/ocultar contraseña" tabindex="-1">
+        <svg id="eyeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+          <circle cx="12" cy="12" r="3"></circle>
+        </svg>
+      </button>
+    </div>
+
+    <div id="capsWarn" class="caps-warning">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l7 7h-4v7h-6v-7h-4l7-7z"></path><path d="M6 21h12"></path></svg>
+      Bloq Mayús activado
+    </div>
+
+    <div class="btn-snake-container" id="loginBtnContainer">
+      <button class="btn-snake" id="loginBtn" onclick="login()">
+        <svg class="btn-icon" viewBox="0 0 24 24" width="16" height="16"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+        <span class="btn-text">Ingresar</span>
+        <div class="btn-spinner"></div>
+        <svg class="btn-check" viewBox="0 0 24 24" width="16" height="16"><polyline points="20 6 9 17 4 12"></polyline></svg>
+      </button>
+    </div>
+    <div style="margin-top: 14px; text-align: center;">
+      <button type="button" onclick="toggleLoginLiteMode()" style="background: none; border: none; color: #64748b; font-size: 11.5px; font-weight: 600; cursor: pointer; font-family: inherit; transition: color 0.15s;">
+        ⚡ <span id="login-lite-txt">Entrar en Modo Lite (Más rápido)</span>
+      </button>
+    </div>
     <p id="e"></p>
   </div>
 </div>
-<script>
-const USER='supervisores',PASS='js2026';
-function show(){
-  document.getElementById('loginOverlay').style.display='none';
-  const lb=document.getElementById('logout-btn');if(lb)lb.style.display='inline-flex';
-  showLogin(); // encadenado: después del acceso, siempre pregunta "¿Quién sos?"
-}
-// Ya NO se recuerda el acceso entre visitas: usuario y contraseña se piden siempre,
-// antes de entrar a la portada, encadenado con "¿Quién sos?".
-function login(){if(u.value===USER&&p.value===PASS){show();}else e.textContent='Usuario o contraseña incorrectos';}
-function logout(){location.reload();}
-document.getElementById('p').addEventListener('keydown', evt => { if(evt.key==='Enter') login(); });
-</script>
 
+<script>
+const USER='supervisores', PASS='js2026';
+
+function togglePasswordVisibility() {
+  const pInput = document.getElementById('p');
+  const eyeIcon = document.getElementById('eyeIcon');
+  if (pInput.type === 'password') {
+    pInput.type = 'text';
+    eyeIcon.innerHTML = '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line>';
+  } else {
+    pInput.type = 'password';
+    eyeIcon.innerHTML = '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle>';
+  }
+}
+
+document.getElementById('p').addEventListener('keyup', function(evt) {
+  const capsWarn = document.getElementById('capsWarn');
+  if (evt.getModifierState && evt.getModifierState('CapsLock')) {
+    capsWarn.classList.add('show');
+  } else {
+    capsWarn.classList.remove('show');
+  }
+});
+
+function show() {
+  const overlay = document.getElementById('loginOverlay');
+  overlay.style.opacity = '0';
+  overlay.style.pointerEvents = 'none';
+  setTimeout(() => {
+    overlay.style.display = 'none';
+    const lb = document.getElementById('logout-btn');
+    if (lb) lb.style.display = 'inline-flex';
+    showLogin();
+  }, 400);
+}
+
+async function login() {
+  const uVal = document.getElementById('u').value.trim();
+  const pVal = document.getElementById('p').value.trim();
+  const errEl = document.getElementById('e');
+  const box = document.getElementById('loginBox');
+  const container = document.getElementById('loginBtnContainer');
+  const btn = document.getElementById('loginBtn');
+
+  errEl.textContent = '';
+  box.classList.remove('shake');
+  container.classList.add('loading');
+  btn.disabled = true;
+
+  await new Promise(r => setTimeout(r, 400));
+
+  if (uVal === USER && pVal === PASS) {
+    container.classList.remove('loading');
+    container.classList.add('success');
+    await new Promise(r => setTimeout(r, 450));
+    show();
+  } else {
+    container.classList.remove('loading');
+    btn.disabled = false;
+    errEl.textContent = 'Usuario o contraseña incorrectos';
+    box.classList.add('shake');
+    document.getElementById('p').value = '';
+    document.getElementById('p').focus();
+  }
+}
+
+function toggleLoginLiteMode() {
+  document.body.classList.toggle('lite-mode');
+  const isLite = document.body.classList.contains('lite-mode');
+  localStorage.setItem('js_lite_mode', isLite ? '1' : '0');
+  const txt = document.getElementById('login-lite-txt');
+  if (txt) txt.textContent = isLite ? '✓ Modo Lite activado para este acceso' : 'Entrar en Modo Lite (Más rápido)';
+  const lbl = document.getElementById('lite-lbl');
+  if (lbl) lbl.textContent = isLite ? 'Modo Lite (Activo)' : 'Modo Lite (Rápido)';
+}
+
+function logout() { location.reload(); }
+</script>
 
 <!-- LANDING SCREEN -->
 <div class="landing-page" id="landing">
@@ -1393,10 +1665,8 @@ document.getElementById('p').addEventListener('keydown', evt => { if(evt.key==='
 
     <div class="landing-top">
       <div class="landing-brand">
-        <div class="landing-logo">JS</div>
-        <div class="landing-brand-txt">
+<img src="https://jerarquicos.com/wp-content/uploads/2024/01/jerarquicos-logo.svg" alt="Jerárquicos Salud" style="height: 38px; max-width: 190px; width: auto; object-fit: contain; flex-shrink: 0; filter: brightness(0) invert(1) drop-shadow(0 2px 8px rgba(0,0,0,0.3));">        <div class="landing-brand-txt">
           <h1>Organización Supers</h1>
-          <p>Jerárquicos Salud</p>
         </div>
       </div>
       <button type="button" class="landing-search-btn" onclick="cmdkOpen()">🔍 Buscar <kbd>Ctrl</kbd>+<kbd>K</kbd></button>
@@ -1530,9 +1800,7 @@ document.getElementById('p').addEventListener('keydown', evt => { if(evt.key==='
 <!-- SIDEBAR -->
 <nav class="sidebar" id="sidebar">
   <div class="sb-brand">
-    <div class="sb-logo" style="font-size: 18px; font-style: italic;">JS</div>
-    <div class="sb-title">Organización Supers</div>
-    <div class="sb-sub">Jerárquicos Salud</div>
+<img src="https://jerarquicos.com/wp-content/uploads/2024/01/jerarquicos-logo.svg" alt="Jerárquicos Salud" style="width: 100%; max-width: 160px; height: auto; max-height: 32px; object-fit: contain; margin-bottom: 10px; display: block; filter: brightness(0) invert(1);">    <div class="sb-title">Organización Supers</div>
   </div>
   <div class="sb-nav">
     <div class="sb-section">Organización</div>
@@ -1588,6 +1856,7 @@ document.getElementById('p').addEventListener('keydown', evt => { if(evt.key==='
     <button onclick="toggleDark()" id="dark-btn" class="nav-item" style="font-size:11px;padding:8px 12px;">
       <span class="ni-icon">🌙</span> <span id="dark-lbl">Modo oscuro</span>
     </button>
+    <button onclick="toggleLiteMode()" id="lite-btn" class="nav-item" style="font-size:11px;padding:8px 12px;color:#6ee7b7;margin-top:4px;"><span class="ni-icon">⚡</span> <span id="lite-lbl">Modo Lite (Rápido)</span></button>
   </div>
   <div class="sb-sync">
     <div class="sync-dot" id="sync-dot"></div>
@@ -10529,6 +10798,28 @@ function renderLandingBadges() {
     bSal.textContent = n ? `${n} en ${y}` : '';
   }
 }
+</script>
+
+<script>
+function toggleLiteMode() {
+  document.body.classList.toggle('lite-mode');
+  const isLite = document.body.classList.contains('lite-mode');
+  localStorage.setItem('js_lite_mode', isLite ? '1' : '0');
+  const lbl = document.getElementById('lite-lbl');
+  if (lbl) lbl.textContent = isLite ? 'Modo Lite (Activo)' : 'Modo Lite (Rápido)';
+  showBackupToast(isLite ? '⚡ Modo Lite activado: efectos gráficos desactivados para mayor velocidad.' : '✨ Modo Lite desactivado.');
+}
+
+// Al cargar la página, restaurar el modo Lite si estaba activo
+document.addEventListener('DOMContentLoaded', () => {
+  if (localStorage.getItem('js_lite_mode') === '1') {
+    document.body.classList.add('lite-mode');
+    const lbl = document.getElementById('lite-lbl');
+    if (lbl) lbl.textContent = 'Modo Lite (Activo)';
+    const ltxt = document.getElementById('login-lite-txt');
+    if (ltxt) ltxt.textContent = '✓ Modo Lite activado para este acceso';
+  }
+});
 </script>
 </body>
 </html>
