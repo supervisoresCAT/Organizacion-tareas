@@ -1573,7 +1573,7 @@ svg.btn-check {
     </div>
     <div style="margin-top: 14px; text-align: center;">
       <button type="button" onclick="toggleLoginLiteMode()" style="background: none; border: none; color: #64748b; font-size: 11.5px; font-weight: 600; cursor: pointer; font-family: inherit; transition: color 0.15s;">
-        ⚡ <span id="login-lite-txt">Entrar en Modo Lite (Más rápido)</span>
+        ⚡ <span id="login-lite-txt">Entrar en Modo Lite (Home Office)</span>
       </button>
     </div>
     <p id="e"></p>
@@ -1651,7 +1651,7 @@ function toggleLoginLiteMode() {
   const isLite = document.body.classList.contains('lite-mode');
   localStorage.setItem('js_lite_mode', isLite ? '1' : '0');
   const txt = document.getElementById('login-lite-txt');
-  if (txt) txt.textContent = isLite ? '✓ Modo Lite activado para este acceso' : 'Entrar en Modo Lite (Más rápido)';
+  if (txt) txt.textContent = isLite ? '✓ Modo Lite activado para este acceso' : 'Entrar en Modo Lite (Home Office)';
   const lbl = document.getElementById('lite-lbl');
   if (lbl) lbl.textContent = isLite ? 'Modo Lite (Activo)' : 'Modo Lite (Rápido)';
 }
