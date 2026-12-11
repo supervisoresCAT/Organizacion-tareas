@@ -844,10 +844,12 @@ thead th.ph-sticky{z-index:40;background:#f8fafc;}
 .ph-time.ph-h07,.ph-card-time.ph-h07{background:#b8791f;color:#fff;border-color:#9c6519;font-weight:800;}
 .ph-time.ph-h08,.ph-card-time.ph-h08{background:#47799f;color:#fff;border-color:#3a6485;font-weight:800;}
 .ph-time.ph-h11,.ph-card-time.ph-h11{background:#7b5ea7;color:#fff;border-color:#654a8c;font-weight:800;}
-.ph-time.ph-h07,.ph-time.ph-h08,.ph-time.ph-h11{font-size:9px;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+.ph-time.ph-h09,.ph-card-time.ph-h09{background:#2f8f83;color:#fff;border-color:#247268;font-weight:800;}
+.ph-time.ph-h07,.ph-time.ph-h08,.ph-time.ph-h09,.ph-time.ph-h11{font-size:9px;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
 [data-theme="dark"] .ph-time.ph-h07,[data-theme="dark"] .ph-card-time.ph-h07{background:#9c6519;color:#fff;border-color:#7d5014;}
 [data-theme="dark"] .ph-time.ph-h08,[data-theme="dark"] .ph-card-time.ph-h08{background:#3a6485;color:#fff;border-color:#2c4d67;}
 [data-theme="dark"] .ph-time.ph-h11,[data-theme="dark"] .ph-card-time.ph-h11{background:#654a8c;color:#fff;border-color:#4f3a6e;}
+[data-theme="dark"] .ph-time.ph-h09,[data-theme="dark"] .ph-card-time.ph-h09{background:#247268;color:#fff;border-color:#1b5850;}
 /* Separación entre semanas: hueco ancho con el color de fondo de la página, línea gruesa al inicio
    y línea fina al cierre de cada semana, franja de encabezado por semana y semanas alternadas sombreadas */
 .ph-table .ph-wk-start{border-left:34px solid var(--bg);box-shadow:inset 4px 0 0 var(--impulsa);}
@@ -2012,7 +2014,7 @@ function logout() { location.reload(); }
         <div class="card-header">
           <h2 style="flex:0 0 auto;">Planilla de Horarios</h2>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-            <div class="ph-legend">Horarios: <span class="ph-time ph-h07">07 a 15</span><span class="ph-time ph-h08">08 a 16</span><span class="ph-time ph-h11">11 a 19</span></div>
+            <div class="ph-legend" id="ph-legend">Horarios: <span class="ph-time ph-h07">07 a 15</span><span class="ph-time ph-h08">08 a 16</span><span class="ph-time ph-h11">11 a 19</span></div>
             <input type="month" id="ph-month" value="2026-07" style="padding:6px 10px;border:1px solid var(--border);border-radius:8px;font-family:inherit;font-size:12px;" onchange="phChangeMonth(this)">
             <button class="btn" onclick="phAutoAB()">⚡ Auto A/B</button>
             <button class="btn btn-primary" onclick="phSave()">💾 Guardar</button>
@@ -7915,6 +7917,21 @@ let phSupervisores=[
   {n:'Sol Celli',        d:'Andrea Ortiz',          g:'B',h:'08:00 a 16:00'},
 ];
 const PH_NOMBRES_BASE = phSupervisores.map(s=>s.n);
+const PH_HOR_BASE = phSupervisores.map(s=>s.h);
+// ── Desde enero 2027 el 11 a 19 se reemplaza por 09 a 17 (los meses anteriores quedan como estaban) ──
+const PH_NUEVO_DESDE = '2027-01';
+function phEsNuevo(ym){ return (ym||'') >= PH_NUEVO_DESDE; }
+function phYM(){ const el=document.getElementById('ph-month'); return el ? el.value : ''; }
+const PH_HOR_VIEJOS = ['07:00 a 15:00','08:00 a 16:00','11:00 a 19:00','-'];
+const PH_HOR_NUEVOS = ['07:00 a 15:00','08:00 a 16:00','09:00 a 17:00','-'];
+// En meses nuevos, un 11 a 19 (default o ya guardado) se muestra como 09 a 17
+function phHorMes(h, ym){ return (phEsNuevo(ym) && h==='11:00 a 19:00') ? '09:00 a 17:00' : h; }
+function phAplicarHorariosMes(ym){
+  phHorarios = phEsNuevo(ym) ? PH_HOR_NUEVOS : PH_HOR_VIEJOS;
+  phSupervisores.forEach((s,i)=>{ s.h = phHorMes(PH_HOR_BASE[i], ym); });
+  const lg = document.getElementById('ph-legend');
+  if (lg) lg.innerHTML = 'Horarios: ' + phHorarios.filter(h=>h!=='-').map(h=>`<span class="ph-time ${PH_HOR_CLASS[h]}">${phAnxShortHor(h)}</span>`).join('');
+}
 // Pone en cada fila el nombre que corresponde al mes elegido (cambio de supervisor desde dic/2026)
 function phAplicarNombresMes(ym){
   phSupervisores.forEach((s,i)=>{
@@ -7922,9 +7939,9 @@ function phAplicarNombresMes(ym){
     if (supOtroNombre(s.d)) s.d = supEnFecha(s.d, ym);
   });
 }
-const phHorarios=['07:00 a 15:00','08:00 a 16:00','11:00 a 19:00','-'];
+let phHorarios=PH_HOR_VIEJOS;
 // Clase de color por franja horaria (en pantalla y en las tarjetas del celu)
-const PH_HOR_CLASS = {'07:00 a 15:00':'ph-h07','08:00 a 16:00':'ph-h08','11:00 a 19:00':'ph-h11'};
+const PH_HOR_CLASS = {'07:00 a 15:00':'ph-h07','08:00 a 16:00':'ph-h08','09:00 a 17:00':'ph-h09','11:00 a 19:00':'ph-h11'};
 function phPaintTime(el){
   if(!el) return;
   const t=el.innerText.trim();
@@ -7984,13 +8001,14 @@ function phChangeMonth(inp){
 function phRender(){
   const [y,m]=document.getElementById('ph-month').value.split('-');
   phAplicarNombresMes(`${y}-${m}`);
+  phAplicarHorariosMes(`${y}-${m}`);
   let days=phGetMonthDays(parseInt(y),parseInt(m));
   phCurrentDays = days;
   const header=document.getElementById('ph-header');
   const body=document.getElementById('ph-body');
   const foot=document.getElementById('ph-foot');
   header.innerHTML='<th class="ph-sticky">Supervisor / Dupla</th>';
-  foot.innerHTML='<td class="ph-sticky" style="text-align:left;padding-left:16px;"><b>Presenciales 7 a 15 / 8 a 16 (mín. 5)</b><div class="ph-foot-extra">🏠 HomeOffice · 🌴 Licencia</div></td>';
+  foot.innerHTML='<td class="ph-sticky" style="text-align:left;padding-left:16px;"><b>'+phMinLabel()+'</b><div class="ph-foot-extra">🏠 HomeOffice · 🌴 Licencia</div></td>';
   // Separación visual entre semanas: línea al empezar cada semana y semanas alternadas sombreadas
   const wkCls = phWeekClasses(days);
   // Franja de encabezado: una celda por semana con su número y fechas
@@ -8125,11 +8143,33 @@ function phSetWeekHorario(sIdx,week){
   const n=document.querySelectorAll('#ph-header th').length-1;
   for(let d=0;d<n;d++){if(Math.floor(d/5)+1===week)phToggleTm(document.getElementById(`ph-tm-${sIdx}-${d}`));}
 }
-// Presencialidad mínima: solo cuentan los presenciales de la franja de la mañana (07 a 15 u 08 a 16).
-// Los de 11 a 19 no suman para el mínimo.
+// Presencialidad mínima (hasta dic/2026): solo cuentan los presenciales de la franja de la mañana
+// (07 a 15 u 08 a 16), mínimo 5. Los de 11 a 19 no suman para el mínimo.
+// Desde ene/2027: mínimo por horario → 2 de 07 a 15, 4 de 08 a 16 y 1 de 09 a 17.
 const PH_MIN_PRES = 5;
 const PH_HORARIOS_MIN = ['07:00 a 15:00', '08:00 a 16:00'];
+const PH_MIN_NUEVO = {'07:00 a 15:00':2, '08:00 a 16:00':4, '09:00 a 17:00':1};
+function phMinLabel(ym){
+  if (phEsNuevo(ym===undefined ? phYM() : ym)) return 'Presenciales (mín. 2 de 07 · 4 de 08 · 1 de 09)';
+  return `Presenciales 7-15 / 8-16 (mín. ${PH_MIN_PRES})`;
+}
 function phPresDia(dIdx){
+  if (phEsNuevo(phYM())) {
+    let ho = 0, lic = 0, otros = 0; const por = {'07:00 a 15:00':0, '08:00 a 16:00':0, '09:00 a 17:00':0};
+    phSupervisores.forEach((_, i) => {
+      const st = document.getElementById(`ph-st-${i}-${dIdx}`);
+      const est = st ? st.innerText.trim() : '';
+      if (est === 'HomeOffice') ho++;
+      if (est === 'LIC') lic++;
+      if (!st || est !== 'Presencial') return;
+      const tm = document.getElementById(`ph-tm-${i}-${dIdx}`);
+      const t = tm ? tm.innerText.trim() : '';
+      if (por[t] !== undefined) por[t]++; else otros++;
+    });
+    const faltan = Object.entries(PH_MIN_NUEVO).filter(([h,n]) => por[h] < n).map(([h,n]) => `${phAnxShortHor(h)}: ${por[h]} de ${n}`);
+    const p = por['07:00 a 15:00'] + por['08:00 a 16:00'] + por['09:00 a 17:00'];
+    return { p, tarde: 0, ho, lic, ok: !faltan.length, nuevo: true, por, faltan, otros };
+  }
   let p = 0, tarde = 0, ho = 0, lic = 0;
   phSupervisores.forEach((_, i) => {
     const st = document.getElementById(`ph-st-${i}-${dIdx}`);
@@ -8146,9 +8186,15 @@ function phUpdateCounters(){
   document.querySelectorAll('#ph-body .ph-time').forEach(phPaintTime);
   const n=document.querySelectorAll('#ph-header th').length-1;
   for(let j=0;j<n;j++){
-    const {p, tarde, ho, lic, ok} = phPresDia(j);
+    const r = phPresDia(j);
+    const {p, tarde, ho, lic, ok} = r;
     const td=document.getElementById(`ph-cnt-${j}`);
-    if(td){
+    if(td && r.nuevo){
+      const q = h => r.por[h];
+      const tip = `Presenciales: ${q('07:00 a 15:00')} de 07 a 15 (mín. 2) · ${q('08:00 a 16:00')} de 08 a 16 (mín. 4) · ${q('09:00 a 17:00')} de 09 a 17 (mín. 1)` + (ok ? ' · cubierto' : ` · NO cubierto (faltan → ${r.faltan.join(', ')})`);
+      const chip = h => `<span style="${r.por[h] < PH_MIN_NUEVO[h] ? 'color:#c0392b;' : ''}">${phAnxShortHor(h).slice(0,2)}:${r.por[h]}</span>`;
+      td.innerHTML=`<span class="${ok?'ph-cnt-valid':'ph-cnt-invalid'}" title="${tip}">${ok?'✓':'✗'} ${p}</span><div class="ph-foot-extra" title="${tip}">${Object.keys(PH_MIN_NUEVO).map(chip).join(' · ')}</div><div class="ph-foot-extra" title="${ho} en HomeOffice · ${lic} con licencia">🏠 ${ho}${lic?` · 🌴 ${lic}`:''}</div>`;
+    } else if(td){
       const tip = `${p} presencial${p===1?'':'es'} de 7 a 15 / 8 a 16${tarde?` · ${tarde} de 11 a 19 (no suman)`:''} · mínimo ${PH_MIN_PRES}: ${ok?'cubierto':'NO cubierto'}`;
       td.innerHTML=`<span class="${ok?'ph-cnt-valid':'ph-cnt-invalid'}" title="${tip}">${ok?'✓':'✗'} ${p}</span>${tarde?`<div class="ph-foot-extra">+${tarde} pres. 11 a 19</div>`:''}<div class="ph-foot-extra" title="${ho} en HomeOffice · ${lic} con licencia">🏠 ${ho}${lic?` · 🌴 ${lic}`:''}</div>`;
     }
@@ -8225,7 +8271,7 @@ function phLoadSaved(month){
   saved.states.forEach(item=>{
     const st=document.getElementById(`ph-st-${item.sIdx}-${item.dIdx}`),tm=document.getElementById(`ph-tm-${item.sIdx}-${item.dIdx}`);
     if(st){st.className=item.stClass;st.innerText=item.stText;}
-    if(tm){tm.innerText=item.tmText;tm.classList.toggle('ph-time-off',item.tmText==='-');}
+    if(tm){const t=phHorMes(item.tmText,month);tm.innerText=t;tm.classList.toggle('ph-time-off',t==='-');}
   });
   if(saved.guards)document.getElementById('ph-guards-body').innerHTML=saved.guards;
   if(saved.saturdays){document.getElementById('ph-sab-body').innerHTML=saved.saturdays;document.querySelectorAll('#ph-sab-body td').forEach(td=>td.setAttribute('contenteditable','true'));}
@@ -8246,6 +8292,11 @@ const PH_ANEXOS = [
   {id:'palomitas', k:'Palomitas',   slots:2, def:'08:00 a 16:00'},
 ];
 const PH_ANX_HORARIOS = ['07:00 a 15:00','08:00 a 16:00']; // 11 a 19 es guardia: no va a anexos
+// Desde ene/2027: el 09 a 17 solo puede ir a Central; 1ro de Mayo y Palomitas solo 08 a 16
+function phAnxHorariosDe(a){
+  if (!phEsNuevo(phYM())) return PH_ANX_HORARIOS;
+  return a && a.id==='central' ? ['07:00 a 15:00','08:00 a 16:00','09:00 a 17:00'] : ['08:00 a 16:00'];
+}
 const PH_ANX_MOTIVOS = ['Licencia','Parte médico','Guardia'];
 const PH_DIAS_L = ['Lun','Mar','Mié','Jue','Vie'];
 let phAnexos = {semanas:{}, cambios:{}};
@@ -8287,8 +8338,9 @@ function phAnxDupMap(){
   }));
   return m;
 }
-function phAnxIssues(name,dIdxs,dup){
+function phAnxIssues(name,dIdxs,dup,a,hor){
   const out=[];
+  if(a && hor && !phAnxHorariosDe(a).includes(hor)) out.push(`El horario ${phAnxShortHor(hor)} no va en ${a.k} (permitido: ${phAnxHorariosDe(a).map(phAnxShortHor).join(', ')})`);
   dIdxs.forEach(di=>{
     const sd=phSupDia(name,di);
     if(sd && sd.st && sd.st!=='Presencial') out.push(`${phDLbl(di)}: figura ${sd.st==='LIC'?'con licencia':'en HomeOffice'}`);
@@ -8303,7 +8355,7 @@ function phAnxSlotHTML(a,s,w,ds,narrow,dup){
   const eff=phAnxEff(ds[0],w.key,a.k,s);
   const open=(mode)=>`phAnxOpen(event,'${a.id}',${s},${ds[0]},'${mode}')`;
   if(!eff) return `<div class="ph-anx-slot empty" onclick="${open('semana')}" title="Asignar supervisor y horario de la semana">＋ ${a.slots>1?`Puesto ${s+1}`:'Asignar'}</div>`;
-  const issues=phAnxIssues(eff.supervisor,ds,dup);
+  const issues=phAnxIssues(eff.supervisor,ds,dup,a,eff.horario);
   const tip=[`${eff.supervisor} · ${phAnxShortHor(eff.horario)}`, eff.override?`Cambio de un día: ${eff.motivo||'Cambio'}`:'Asignación de la semana', ...issues.map(x=>'⚠ '+x)].join('\n');
   return `<div class="ph-anx-slot${eff.override?' ovr':''}${issues.length?' warn':''}" title="${licEsc(tip)}" onclick="${open(eff.override?'dia':'semana')}">`+
     `<span class="nm">${licEsc(narrow?phAnxShortName(eff.supervisor):eff.supervisor)}</span>`+
@@ -8355,7 +8407,7 @@ function phAnxCardsHTML(){
         const days=w.dIdxs.filter(di=>!(phAnexos.cambios[phAnxCKey(di,a.k,s)]||{}).supervisor);
         if(!base){ html+=`<div class="ph-anx-slot empty" onclick="phAnxOpen(event,'${a.id}',${s},${w.dIdxs[0]},'semana')">＋ ${a.slots>1?`Puesto ${s+1}`:'Asignar'}</div>`; }
         else {
-          const iss=phAnxIssues(base.supervisor,days,dup);
+          const iss=phAnxIssues(base.supervisor,days,dup,a,base.horario);
           html+=`<div class="ph-anx-slot${iss.length?' warn':''}" onclick="phAnxOpen(event,'${a.id}',${s},${w.dIdxs[0]},'semana')"><span class="nm">${licEsc(phAnxShortName(base.supervisor))}</span><span class="ph-time ${PH_HOR_CLASS[base.horario]||''}">${licEsc(phAnxShortHor(base.horario))}</span>${phAnxAlertBadge(iss)}</div>`;
         }
         w.dIdxs.forEach(di=>{ const c=phAnexos.cambios[phAnxCKey(di,a.k,s)]; if(c&&c.supervisor) chg.push({a,s,di,c}); });
@@ -8365,7 +8417,7 @@ function phAnxCardsHTML(){
     if(chg.length){
       html+='<div class="ph-anx-mchg">';
       chg.forEach(({a,s,di,c})=>{
-        const iss=phAnxIssues(c.supervisor,[di],dup);
+        const iss=phAnxIssues(c.supervisor,[di],dup,a,c.horario);
         html+=`<div class="anx-${a.id}"><div class="ph-anx-slot ovr${iss.length?' warn':''}" style="justify-content:flex-start;" onclick="phAnxOpen(event,'${a.id}',${s},${di},'dia')"><span class="mot">${phDLbl(di)}</span><span class="nm">${a.k}: ${licEsc(phAnxShortName(c.supervisor))}</span><span class="ph-time ${PH_HOR_CLASS[c.horario]||''}">${licEsc(phAnxShortHor(c.horario))}</span><span class="mot">${licEsc(c.motivo||'Cambio')}</span>${phAnxAlertBadge(iss)}</div></div>`;
       });
       html+='</div>';
@@ -8393,6 +8445,7 @@ function phAnxLoadSel(){
   const p=phAnxPop, base=phAnxBase(p.w.key,p.a.k,p.slot);
   if(p.mode==='semana'){ p.sup=base?base.supervisor:''; p.hor=base?base.horario:p.a.def; p.mot=''; }
   else { const c=phAnexos.cambios[phAnxCKey(p.dIdx,p.a.k,p.slot)]; p.sup=c?c.supervisor:''; p.hor=c?c.horario:(base?base.horario:p.a.def); p.mot=(c&&PH_ANX_MOTIVOS.includes(c.motivo))?c.motivo:'Licencia'; }
+  if(!phAnxHorariosDe(p.a).includes(p.hor)) p.hor=phAnxHorariosDe(p.a)[0];
   p.err='';
 }
 function phAnxSupOptions(){
@@ -8430,7 +8483,7 @@ function phAnxPaint(){
   }
   h+=`<div><div class="ph-anx-lbl">${p.mode==='dia'?'Quién cubre ese día':'Supervisor'}</div><select onchange="phAnxSetSup(this.value)">${phAnxSupOptions()}</select></div>`+
     `<div><div class="ph-anx-lbl">Horario</div><div class="ph-anx-chips">`+
-    PH_ANX_HORARIOS.map(hh=>`<button type="button" class="ph-time ph-anx-hbtn ${PH_HOR_CLASS[hh]}${hh===p.hor?' on':''}" onclick="phAnxSetHor('${hh}')">${phAnxShortHor(hh)}</button>`).join('')+`</div></div>`;
+    phAnxHorariosDe(p.a).map(hh=>`<button type="button" class="ph-time ph-anx-hbtn ${PH_HOR_CLASS[hh]}${hh===p.hor?' on':''}" onclick="phAnxSetHor('${hh}')">${phAnxShortHor(hh)}</button>`).join('')+`</div></div>`;
   if(p.mode==='dia'){
     h+=`<div><div class="ph-anx-lbl">Motivo</div><div class="ph-anx-chips">`+
       PH_ANX_MOTIVOS.map(m=>`<button type="button" class="ph-anx-chip${m===p.mot?' on':''}" onclick="phAnxSetMot('${m}')">${m}</button>`).join('')+`</div></div>`;
@@ -8451,7 +8504,7 @@ function phAnxSetSup(n){
   const p=phAnxPop; if(!p) return; p.sup=n; p.err='';
   if(n){
     const dias=p.mode==='semana'?p.w.dIdxs:[p.dIdx];
-    for(const di of dias){ const sd=phSupDia(n,di); if(sd&&sd.st==='Presencial'&&PH_ANX_HORARIOS.includes(sd.tm)){ p.hor=sd.tm; break; } }
+    for(const di of dias){ const sd=phSupDia(n,di); if(sd&&sd.st==='Presencial'&&phAnxHorariosDe(p.a).includes(sd.tm)){ p.hor=sd.tm; break; } }
   }
   phAnxPaint();
 }
@@ -8498,7 +8551,7 @@ function phExportPDF() {
 
   const diasL=['L','M','M','J','V'];
   const stateColor = {'HomeOffice':['#f5effd','#7c3aed'],'Presencial':['#d1fae5','#059669'],'LIC':['#eef0f8','#4a537d']};
-  const horColor = {'07:00 a 15:00':['#fbf0dc','#9c6519'],'08:00 a 16:00':['#eaf4fb','#3a6485'],'11:00 a 19:00':['#f1ecfa','#654a8c'],'-':['#f1f5f9','#94a3b8']};
+  const horColor = {'07:00 a 15:00':['#fbf0dc','#9c6519'],'08:00 a 16:00':['#eaf4fb','#3a6485'],'09:00 a 17:00':['#e3f4f1','#247268'],'11:00 a 19:00':['#f1ecfa','#654a8c'],'-':['#f1f5f9','#94a3b8']};
 
   // Group by week
   const semanas=[]; let sem=[];
@@ -8534,7 +8587,7 @@ function phExportPDF() {
     });
 
     // Presencial count row
-    tablaHTML+=`<tr class="cnt-row"><td class="cs" style="font-size:9px;font-weight:700;color:#64748b;">Presenciales 7-15 / 8-16 (mín. ${PH_MIN_PRES})</td>`;
+    tablaHTML+=`<tr class="cnt-row"><td class="cs" style="font-size:9px;font-weight:700;color:#64748b;">${phMinLabel(monthVal)}</td>`;
     s.forEach((_,dIdx)=>{
       const di=days.findIndex(x=>x.getTime()===s[dIdx].getTime());
       const {p, ok} = phPresDia(di);
@@ -8590,7 +8643,7 @@ function phExportPDF() {
     <span style="margin-left:12px;font-size:9px;font-weight:700;color:#64748b;">HORARIOS:</span>
     <span class="leg-item" style="background:#fbf0dc;color:#9c6519;">07:00 a 15:00</span>
     <span class="leg-item" style="background:#eaf4fb;color:#3a6485;">08:00 a 16:00</span>
-    <span class="leg-item" style="background:#f1ecfa;color:#654a8c;">11:00 a 19:00</span>
+    ${phEsNuevo(monthVal) ? '<span class="leg-item" style="background:#e3f4f1;color:#247268;">09:00 a 17:00</span>' : '<span class="leg-item" style="background:#f1ecfa;color:#654a8c;">11:00 a 19:00</span>'}
     <span class="leg-item" style="background:#f1f5f9;color:#94a3b8;">- (Licencia)</span>
   </div>
   ${tablaHTML}
@@ -8730,7 +8783,7 @@ async function phExportExcel(btn) {
         const c = row.getCell(di+2);
         c.value = st === 'LIC' ? 'Lic' : tm;
         c.fill = fill(fillByEstado[st] || C.home);
-        const horTxt = {'07:00 a 15:00':'FF9C6519','08:00 a 16:00':'FF3A6485','11:00 a 19:00':'FF654A8C'}[tm];
+        const horTxt = {'07:00 a 15:00':'FF9C6519','08:00 a 16:00':'FF3A6485','09:00 a 17:00':'FF247268','11:00 a 19:00':'FF654A8C'}[tm];
         c.font = st === 'LIC' ? {size:9, italic:true, color:{argb:C.licTxt}} : (horTxt ? {size:9, bold:true, color:{argb:horTxt}} : {size:9, bold: st === 'Presencial'});
         c.alignment = {horizontal:'center', vertical:'middle'};
         c.border = allBorders;
@@ -8741,7 +8794,7 @@ async function phExportExcel(btn) {
     // ── Fila de conteo de presenciales por día ──
     const rCnt = ws.getRow(rIdx+1);
     rCnt.height = 20;
-    rCnt.getCell(1).value = `Presenciales 7-15 / 8-16 (mín. ${PH_MIN_PRES})`;
+    rCnt.getCell(1).value = phMinLabel();
     rCnt.getCell(1).fill = fill(C.cntLbl);
     rCnt.getCell(1).font = {bold:true, size:9};
     rCnt.getCell(1).alignment = {vertical:'middle', horizontal:'left', indent:1};
