@@ -912,6 +912,7 @@ thead th.ph-sticky{z-index:40;background:#f8fafc;}
 .ph-anx-slot .nm{max-width:100%;}
 .ph-anx-slot .mot{font-size:8px;font-weight:800;color:#b07106;text-transform:uppercase;letter-spacing:.03em;white-space:nowrap;}
 .ph-anx-slot.empty{background:transparent;border:1.5px dashed var(--border);color:var(--muted);font-size:10px;font-weight:700;}
+.ph-anx-slot.empty.opc{opacity:.55;font-weight:600;}
 .ph-anx-slot.empty:hover{border-color:var(--anx);color:var(--anx-tx);background:var(--anx-lt);}
 .ph-anx-slot.ovr{background:#fff7e6;border:1.5px dashed #e0a43a;}
 .ph-anx-slot.ovr .nm{color:#8a5a00;}
@@ -8287,7 +8288,7 @@ function phLoadSaved(month){
 // Los cambios de un día (licencia / parte médico) pisan la asignación semanal solo ese día.
 // ═══════════════════════════════════════════════════════════════
 const PH_ANEXOS = [
-  {id:'central',   k:'Central',     slots:1, def:'07:00 a 15:00'},
+  {id:'central',   k:'Central',     slots:3, opt:1, def:'07:00 a 15:00'}, // 2 fijos + 1 opcional
   {id:'mayo',      k:'1ro de Mayo', slots:2, def:'08:00 a 16:00'},
   {id:'palomitas', k:'Palomitas',   slots:2, def:'08:00 a 16:00'},
 ];
@@ -8304,6 +8305,10 @@ let phAnxPop = null;
 
 function phDKey(d){ return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}`; }
 function phDLbl(dIdx){ const d=phCurrentDays[dIdx]; return d ? `${PH_DIAS_L[d.getDay()-1]} ${d.getDate()}` : ''; }
+// Puestos opcionales: los últimos "opt" puestos del anexo (ej. Central: puesto 3)
+function phAnxEsOpc(a,s){ return !!a.opt && s >= a.slots - a.opt; }
+function phAnxSlotLbl(a,s){ return a.slots>1 ? `Puesto ${s+1}${phAnxEsOpc(a,s)?' (opcional)':''}` : 'Asignar'; }
+function phAnxCantLbl(a){ const f=a.slots-(a.opt||0); return `${f===1?'1 supervisor':f+' supervisores'}${a.opt?` + ${a.opt} opcional`:''}`; }
 function phAnxShortHor(h){ return (h||'').replace(/:00/g,''); }
 function phAnxShortName(n){ const p=(n||'').trim().split(/\s+/); return p.length>1 ? `${p[0]} ${p[1][0]}.` : (p[0]||''); }
 function phAnxHasData(){
@@ -8354,7 +8359,7 @@ function phAnxAlertBadge(issues){
 function phAnxSlotHTML(a,s,w,ds,narrow,dup){
   const eff=phAnxEff(ds[0],w.key,a.k,s);
   const open=(mode)=>`phAnxOpen(event,'${a.id}',${s},${ds[0]},'${mode}')`;
-  if(!eff) return `<div class="ph-anx-slot empty" onclick="${open('semana')}" title="Asignar supervisor y horario de la semana">＋ ${a.slots>1?`Puesto ${s+1}`:'Asignar'}</div>`;
+  if(!eff) return `<div class="ph-anx-slot empty${phAnxEsOpc(a,s)?' opc':''}" onclick="${open('semana')}" title="Asignar supervisor y horario de la semana">＋ ${phAnxSlotLbl(a,s)}</div>`;
   const issues=phAnxIssues(eff.supervisor,ds,dup,a,eff.horario);
   const tip=[`${eff.supervisor} · ${phAnxShortHor(eff.horario)}`, eff.override?`Cambio de un día: ${eff.motivo||'Cambio'}`:'Asignación de la semana', ...issues.map(x=>'⚠ '+x)].join('\n');
   return `<div class="ph-anx-slot${eff.override?' ovr':''}${issues.length?' warn':''}" title="${licEsc(tip)}" onclick="${open(eff.override?'dia':'semana')}">`+
@@ -8374,7 +8379,7 @@ function phRenderAnexos(){
   PH_ANEXOS.forEach(a=>{
     for(let s=0;s<a.slots;s++){
       html+=`<tr class="ph-anx-row anx-${a.id}${s===0?' ph-anx-first':''}">`;
-      if(s===0) html+=`<td class="ph-sticky" rowspan="${a.slots}"><div class="ph-anx-name"><span class="ph-anx-dot"></span>${a.k}</div><div class="ph-anx-sub">${a.slots===1?'1 supervisor':a.slots+' supervisores'} · sugerido ${phAnxShortHor(a.def)}</div></td>`;
+      if(s===0) html+=`<td class="ph-sticky" rowspan="${a.slots}"><div class="ph-anx-name"><span class="ph-anx-dot"></span>${a.k}</div><div class="ph-anx-sub">${phAnxCantLbl(a)} · sugerido ${phAnxShortHor(a.def)}</div></td>`;
       weeks.forEach(w=>{
         const segs=[];
         w.dIdxs.forEach(di=>{
@@ -8405,7 +8410,7 @@ function phAnxCardsHTML(){
       for(let s=0;s<a.slots;s++){
         const base=phAnxBase(w.key,a.k,s);
         const days=w.dIdxs.filter(di=>!(phAnexos.cambios[phAnxCKey(di,a.k,s)]||{}).supervisor);
-        if(!base){ html+=`<div class="ph-anx-slot empty" onclick="phAnxOpen(event,'${a.id}',${s},${w.dIdxs[0]},'semana')">＋ ${a.slots>1?`Puesto ${s+1}`:'Asignar'}</div>`; }
+        if(!base){ html+=`<div class="ph-anx-slot empty${phAnxEsOpc(a,s)?' opc':''}" onclick="phAnxOpen(event,'${a.id}',${s},${w.dIdxs[0]},'semana')">＋ ${phAnxSlotLbl(a,s)}</div>`; }
         else {
           const iss=phAnxIssues(base.supervisor,days,dup,a,base.horario);
           html+=`<div class="ph-anx-slot${iss.length?' warn':''}" onclick="phAnxOpen(event,'${a.id}',${s},${w.dIdxs[0]},'semana')"><span class="nm">${licEsc(phAnxShortName(base.supervisor))}</span><span class="ph-time ${PH_HOR_CLASS[base.horario]||''}">${licEsc(phAnxShortHor(base.horario))}</span>${phAnxAlertBadge(iss)}</div>`;
@@ -8472,7 +8477,7 @@ function phAnxPaint(){
   // Días afectados por la selección actual (la semana sin los días con cambio, o el día elegido)
   const afect=p.mode==='semana' ? p.w.dIdxs.filter(di=>!(phAnexos.cambios[phAnxCKey(di,p.a.k,p.slot)]||{}).supervisor) : [p.dIdx];
   const iss=p.sup ? phAnxIssues(p.sup,afect,null) : [];
-  let h=`<div class="ph-anx-pop-hd"><div class="ph-anx-pop-ttl"><span class="ph-anx-dot"></span>${p.a.k}${p.a.slots>1?` · Puesto ${p.slot+1}`:''}</div>`+
+  let h=`<div class="ph-anx-pop-hd"><div class="ph-anx-pop-ttl"><span class="ph-anx-dot"></span>${p.a.k}${p.a.slots>1?` · ${phAnxSlotLbl(p.a,p.slot)}`:''}</div>`+
     `<div class="ph-anx-pop-sub">Semana ${p.w.num} · ${phDKey(first)} al ${phDKey(last)}</div></div>`+
     `<div class="ph-anx-tabs"><button type="button" class="ph-anx-tab${p.mode==='semana'?' on':''}" onclick="phAnxSetMode('semana')">Toda la semana</button>`+
     `<button type="button" class="ph-anx-tab${p.mode==='dia'?' on':''}" onclick="phAnxSetMode('dia')">Solo un día</button></div><div class="ph-anx-body">`;
