@@ -6951,9 +6951,56 @@ function rotUpdateSaveBtn() {
 
 function shuffle(arr){const a=[...arr];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 
+// ── ROTACIÓN CONGELADA ──
+// La parte automática del mes se calcula UNA sola vez y queda guardada en rotacion_overrides
+// con la clave "__base__|AAAA-MM". Desde ahí se usa siempre esa foto: marcar/quitar un feriado,
+// cambiar una tarea a mano o recargar la página NO reacomoda el resto del mes.
+// (Solo si un día no figura en la foto —por ej. se quitó un feriado— se completa ese día con el cálculo.)
+const ROT_BASE_PREFIX = '__base__|';
+function rotBaseKey(year, month) { return ROT_BASE_PREFIX + `${year}-${String(month+1).padStart(2,'0')}`; }
+function rotIsSpecialKey(k) { return typeof k === 'string' && k.startsWith('__'); }
+const rotBaseSaving = {};
+async function rotSaveBaseSnap(year, month, cal) {
+  const k = rotBaseKey(year, month);
+  if (rotBaseSaving[k] || rotOverrides[k]) return;
+  rotBaseSaving[k] = true;
+  try {
+    // Si otro supervisor ya la guardó, se usa la suya (nunca se pisa una foto existente)
+    const ya = await sbGetStrict('rotacion_overrides', '?select=role_id&key=eq.' + encodeURIComponent(k));
+    if (Array.isArray(ya) && ya.length && ya[0].role_id) {
+      rotOverrides[k] = ya[0].role_id; rotCalCache = {}; if (currentScreen === 'rotacion') rotRender();
+      return;
+    }
+    const val = JSON.stringify({ v: 1, at: new Date().toISOString(), cal });
+    const ok = await sbUpsertRetry('rotacion_overrides', { key: k, role_id: val, updated_at: new Date().toISOString() });
+    if (ok) rotOverrides[k] = val;
+  } catch (e) { console.error('No se pudo congelar la rotación del mes', e); }
+  finally { delete rotBaseSaving[k]; }
+}
 function buildRotCal(year, month) {
   const key = `${year}-${month}`;
   if (rotCalCache[key]) return rotCalCache[key];
+  const raw = rotOverrides[rotBaseKey(year, month)];
+  let snap = null;
+  if (raw) { try { const o = JSON.parse(raw); if (o && o.cal) snap = o.cal; } catch(e) {} }
+  if (snap) {
+    let fresh = null;
+    const cal = {};
+    getWorkDays(year, month).forEach(d => {
+      const fd = fmtDate(d);
+      if (isHoliday(d)) return;
+      if (snap[fd]) cal[fd] = snap[fd];
+      else { fresh = fresh || buildRotCalFresh(year, month); if (fresh[fd]) cal[fd] = fresh[fd]; }
+    });
+    rotCalCache[key] = cal;
+    return cal;
+  }
+  const cal = buildRotCalFresh(year, month);
+  // Solo se congela con los datos del servidor ya cargados (si no, faltarían los feriados manuales)
+  if (dataLoaded) { rotCalCache[key] = cal; rotSaveBaseSnap(year, month, cal); }
+  return cal;
+}
+function buildRotCalFresh(year, month) {
   const workdays = getWorkDays(year, month).filter(d=>!isHoliday(d));
   const wdCount  = workdays.length;
   const mc = {}; const consec = {}; const consecGrupo = {};
@@ -7061,7 +7108,6 @@ function buildRotCal(year, month) {
     });
     calendar[fd]=dayAssign;
   });
-  rotCalCache[key]=calendar;
   return calendar;
 }
 
@@ -7351,8 +7397,8 @@ async function rotToggleFeriado(fd) {
   const fecha = `${DIAS_CORTO[d.getDay()]} ${d.getDate()} de ${MESES[d.getMonth()]}`;
   const eraFeriado = isHoliday(fd);
   const msg = eraFeriado
-    ? `¿Quitar el feriado del ${fecha}?\n\nEse día vuelve a ser laborable para todos y la rotación automática del resto del mes se reacomoda (los ajustes manuales se mantienen).`
-    : `¿Marcar el ${fecha} como FERIADO?\n\nEse día queda sin tareas para los 12 supervisores y la rotación automática del resto del mes se reacomoda (los ajustes manuales se mantienen).`;
+    ? `¿Quitar el feriado del ${fecha}?\n\nEse día vuelve a ser laborable para todos y el resto del mes NO cambia.`
+    : `¿Marcar el ${fecha} como FERIADO?\n\nEse día queda sin tareas para los 12 supervisores; el resto del mes NO cambia.`;
   if (!confirm(msg)) return;
   const old = rotOverrides[k];
   // Valor nuevo: si coincide con la lista fija, no hace falta guardar nada (se borra el ajuste).
@@ -7387,7 +7433,7 @@ async function rotResetOverrides() {
   const supFilter = document.getElementById('rot-sup-filter')?.value || '';
   const monthLabel = `${MESES[rotMonth]} ${rotYear}`;
   const keysToDelete = Object.keys(rotOverrides).filter(k => {
-    if (rotIsFerKey(k)) return false; // los feriados manuales no son ajustes de supervisor
+    if (rotIsSpecialKey(k)) return false; // feriados manuales y rotación congelada no son ajustes de supervisor
     const pipeIdx = k.lastIndexOf('|');
     const sup = k.slice(0, pipeIdx), fecha = k.slice(pipeIdx + 1);
     if (supFilter && sup !== supFilter) return false;
@@ -7396,7 +7442,8 @@ async function rotResetOverrides() {
   });
   if (keysToDelete.length === 0) { showBackupToast('No hay ajustes manuales para borrar en lo que estás viendo'); return; }
   const scopeLabel = supFilter ? `${supFilter} — ${monthLabel}` : `todos los supervisores — ${monthLabel}`;
-  if(!confirm(`¿Eliminar ${keysToDelete.length} ajuste(s) manual(es) de ${scopeLabel}? Esto NO toca otros meses ni otros supervisores.`))return;
+  const resp = prompt(`⚠️ ATENCIÓN: vas a BORRAR ${keysToDelete.length} ajuste(s) manual(es) de ${scopeLabel}.\n\nTodos los cambios que se hicieron a mano en la rotación (licencias, guardias, cambios de tarea) se pierden.\n\nSi estás seguro, escribí BORRAR y aceptá:`);
+  if ((resp || '').trim().toUpperCase() !== 'BORRAR') { showBackupToast('No se borró nada'); return; }
   setSyncStatus('saving');
   let allOk = true;
   for (const k of keysToDelete) {
@@ -10083,6 +10130,7 @@ function respFecha(ts) {
 function respEtiqueta(tabla, clave) {
   if (tabla === 'rotacion_overrides') {
     if (clave.startsWith('__feriado__|')) return 'Rotación · Feriado ' + clave.slice(12);
+    if (clave.startsWith('__base__|')) return 'Rotación · Base congelada ' + clave.slice(9);
     const i = clave.lastIndexOf('|');
     return 'Rotación · ' + clave.slice(0, i) + ' · ' + clave.slice(i + 1);
   }
