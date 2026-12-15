@@ -620,6 +620,15 @@ body{font-family:'Inter','Segoe UI',sans-serif;background:var(--bg);color:var(--
 .sal-link-edit:focus{outline:none;border-color:var(--impulsa);}
 .sal-link-open-btn{border:1px solid var(--impulsa);background:var(--card);color:var(--impulsa);border-radius:7px;padding:5px 10px;font-weight:700;font-size:11px;cursor:pointer;white-space:nowrap;flex-shrink:0;}
 .sal-link-open-btn:hover{background:var(--impulsa-lt);}
+.sal-link-tag-edit{width:120px;flex:0 0 120px;border:1px solid var(--border);border-radius:7px;padding:5px 8px;font-family:inherit;font-size:11px;font-weight:700;color:var(--impulsa);background:var(--impulsa-lt);}
+.sal-link-tag-edit:focus{outline:none;border-color:var(--impulsa);}
+.sal-link-del-btn{border:1px solid var(--border);background:var(--card);color:var(--muted);border-radius:7px;padding:5px 8px;font-size:11px;cursor:pointer;flex-shrink:0;}
+.sal-link-del-btn:hover{color:#c0392b;border-color:#c0392b;}
+.sal-entry-link-row.add .sal-link-edit,.sal-entry-link-row.add .sal-link-tag-edit{border-style:dashed;background:var(--card);}
+.sal-form-links{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 12px;}
+.sal-form-link-chip{display:inline-flex;align-items:center;gap:6px;background:var(--impulsa-lt);color:var(--impulsa);border-radius:999px;padding:3px 4px 3px 10px;font-size:11px;font-weight:700;max-width:100%;}
+.sal-form-link-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px;font-weight:500;color:var(--text);}
+.sal-form-link-chip button{border:none;background:transparent;color:inherit;cursor:pointer;font-size:13px;line-height:1;padding:0 4px;}
 .sal-entry-colabs{display:flex;flex-wrap:wrap;gap:6px;}
 .sal-entry-obs-edit{display:block;width:100%;margin-top:8px;border:1px solid transparent;border-top:1px dashed var(--border);border-radius:0 0 6px 6px;background:transparent;font-family:inherit;font-size:11.5px;color:var(--muted);line-height:1.5;padding:8px 2px 0;resize:vertical;min-height:32px;}
 .sal-entry-obs-edit:hover{border-color:var(--border);}
@@ -2382,21 +2391,28 @@ function logout() { location.reload(); }
               <label>Hasta (si tiene)</label>
               <input type="date" id="sal-add-hasta">
             </div>
-            <div class="qa-field qa-field-name">
-              <label>🔗 Link del script</label>
-              <input type="url" id="sal-add-link" placeholder="https://script.google.com/...">
+            <div class="qa-field">
+              <label>🏷️ Etiqueta del link</label>
+              <input type="text" id="sal-add-link-tag" list="sal-link-tag-list" placeholder="Ej: Script, Base...">
+              <datalist id="sal-link-tag-list"></datalist>
             </div>
+            <div class="qa-field qa-field-name">
+              <label>🔗 Link</label>
+              <input type="url" id="sal-add-link" placeholder="https://..." onkeydown="if(event.key==='Enter'){event.preventDefault();salAddLinkToForm();}">
+            </div>
+            <button type="button" class="qa-add-btn cap-add-colab-btn" onclick="salAddLinkToForm()">+ Link</button>
             <div class="qa-field qa-field-name">
               <label>Colaborador</label>
               <input type="text" id="sal-add-colab-input" list="sal-colab-list" placeholder="Elegí de Entrena2 o escribí..." onkeydown="if(event.key==='Enter'){event.preventDefault();salAddColabToSelection();}">
               <datalist id="sal-colab-list"></datalist>
             </div>
             <div class="qa-field">
-              <label>Horario</label>
+              <label>Horario (opcional)</label>
               <select id="sal-add-horario"></select>
             </div>
             <button type="button" class="qa-add-btn cap-add-colab-btn" onclick="salAddColabToSelection()">+ Colab.</button>
           </div>
+          <div class="sal-form-links" id="sal-form-links"></div>
           <div class="cap-sup-selection" id="sal-colab-selection"></div>
           <div class="qa-field" style="max-width:none;margin-bottom:14px;">
             <label>Observaciones</label>
@@ -5742,14 +5758,26 @@ async function doffAutoSeed() {
 // ═══════════════════════════════════════════════════════════════
 // CAMPAÑAS SALIENTES (grupos de colaboradores con horario y observaciones)
 // ═══════════════════════════════════════════════════════════════
-const SAL_HORARIOS = ['07 a 14hs', '08 a 15hs', '09 a 16hs', '12 a 19hs', 'Horario Cortado'];
+const SAL_HORARIOS = ['07 a 14hs', '08 a 15hs', '09 a 16hs', '10 a 17hs', '12 a 19hs', 'Horario Cortado'];
+const SAL_LINK_TAGS = ['Script', 'Base de datos', 'Speech', 'Planilla', 'Instructivo'];
+// El horario del colaborador es opcional ('' = sin horario)
+function salHorOptions(sel) {
+  const list = (sel && !SAL_HORARIOS.includes(sel)) ? [...SAL_HORARIOS, sel] : SAL_HORARIOS;
+  return `<option value="" ${!sel?'selected':''}>Sin horario</option>` + list.map(h => `<option value="${licEsc(h)}" ${h===sel?'selected':''}>${licEsc(h)}</option>`).join('');
+}
+function salColabLbl(c) { return licEsc(c.nombre) + (c.horario ? ' · ' + licEsc(c.horario) : ''); }
+let salFormLinks = []; // links del formulario de carga: [{etiqueta,url}]
 
 let salSavedData = {}; // {year: [{campana, desde:'dd/mm/aa', hasta:'dd/mm/aa'|'', link, colaboradores:[{nombre,horario},...], observaciones}, ...]}
 let salYear = 2026;
 let salFormSelectedColabs = []; // selección en curso del formulario de carga: [{nombre,horario}]
 
 function salNormalizeEntry(e) {
-  return {campana: e.campana, desde: e.desde, hasta: e.hasta || '', link: e.link || '', colaboradores: e.colaboradores || [], observaciones: e.observaciones || ''};
+  // Varios links con etiqueta. Lo viejo (un solo "link") pasa a ser el primero, etiquetado "Script".
+  let links = Array.isArray(e.links) ? e.links.filter(l => l && (l.url || l.etiqueta)).map(l => ({etiqueta: l.etiqueta || '', url: l.url || ''})) : [];
+  if (!Array.isArray(e.links) && e.link) links = [{etiqueta: 'Script', url: e.link}];
+  const firstUrl = (links.find(l => l.url) || {}).url || '';
+  return {campana: e.campana, desde: e.desde, hasta: e.hasta || '', link: firstUrl, links, colaboradores: e.colaboradores || [], observaciones: e.observaciones || ''};
 }
 
 function salGetYearData(year) {
@@ -5802,7 +5830,14 @@ function salPopulateAddForm(yd) {
   const dlColab = document.getElementById('sal-colab-list');
   if (!dl || !selHorario || !dlColab) return;
   dl.innerHTML = salAllCampanaNames(yd).map(c => `<option value="${licEsc(c)}">`).join('');
-  if (!selHorario.options.length) selHorario.innerHTML = SAL_HORARIOS.map(h => `<option value="${licEsc(h)}">${licEsc(h)}</option>`).join('');
+  if (!selHorario.options.length) selHorario.innerHTML = salHorOptions('');
+  const dlTags = document.getElementById('sal-link-tag-list');
+  if (dlTags) {
+    const tags = new Set(SAL_LINK_TAGS);
+    yd.forEach(e => (e.links || []).forEach(l => { if (l.etiqueta) tags.add(l.etiqueta); }));
+    dlTags.innerHTML = [...tags].map(t => `<option value="${licEsc(t)}">`).join('');
+  }
+  salRenderFormLinks();
   dlColab.innerHTML = salAllEntrena2Names().map(n => `<option value="${licEsc(n)}">`).join('');
   salRenderColabSelection();
 }
@@ -5818,7 +5853,7 @@ function salAllEntrena2Names() {
 function salRenderColabSelection() {
   const cont = document.getElementById('sal-colab-selection');
   if (!cont) return;
-  cont.innerHTML = salFormSelectedColabs.map((c,i) => `<span class="cap-sup-chip cap-colab-chip">🧑‍💼 ${licEsc(c.nombre)} · ${licEsc(c.horario)}<button type="button" onclick="salRemoveColabFromSelection(${i})" title="Quitar">×</button></span>`).join('');
+  cont.innerHTML = salFormSelectedColabs.map((c,i) => `<span class="cap-sup-chip cap-colab-chip">🧑‍💼 ${salColabLbl(c)}<button type="button" onclick="salRemoveColabFromSelection(${i})" title="Quitar">×</button></span>`).join('');
 }
 
 function salAddColabToSelection() {
@@ -5832,6 +5867,22 @@ function salAddColabToSelection() {
   inp.value = '';
   salRenderColabSelection();
 }
+function salNormUrl(u) { u = (u || '').trim(); if (u && !/^[a-z][a-z0-9+.-]*:/i.test(u)) u = 'https://' + u; return u; }
+function salRenderFormLinks() {
+  const cont = document.getElementById('sal-form-links');
+  if (!cont) return;
+  cont.innerHTML = salFormLinks.map((l,i) => `<span class="sal-form-link-chip" title="${licEsc(l.url)}">🔗 ${licEsc(l.etiqueta || 'Link')} <span>${licEsc(l.url)}</span><button type="button" onclick="salRemoveLinkFromForm(${i})" title="Quitar">×</button></span>`).join('');
+}
+function salAddLinkToForm() {
+  const tagInp = document.getElementById('sal-add-link-tag');
+  const urlInp = document.getElementById('sal-add-link');
+  const url = salNormUrl(urlInp.value);
+  if (!url) { showBackupToast('⚠️ Pegá el link'); return; }
+  salFormLinks.push({etiqueta: (tagInp.value || '').trim(), url});
+  tagInp.value = ''; urlInp.value = '';
+  salRenderFormLinks();
+}
+function salRemoveLinkFromForm(i) { salFormLinks.splice(i, 1); salRenderFormLinks(); }
 function salRemoveColabFromSelection(idx) {
   salFormSelectedColabs.splice(idx, 1);
   salRenderColabSelection();
@@ -5841,16 +5892,19 @@ function salAddFromForm() {
   const campana = (document.getElementById('sal-add-campana').value || '').trim();
   const desdeIso = document.getElementById('sal-add-desde').value;
   const hastaIso = document.getElementById('sal-add-hasta').value;
-  const link = (document.getElementById('sal-add-link').value || '').trim();
+  // Si quedó un link escrito sin tocar "+ Link", se suma igual
+  if ((document.getElementById('sal-add-link').value || '').trim()) salAddLinkToForm();
   const obs = (document.getElementById('sal-add-obs').value || '').trim();
   if (!campana || !desdeIso) { showBackupToast('⚠️ Elegí campaña y fecha "Desde"'); return; }
   if (!salFormSelectedColabs.length) { showBackupToast('⚠️ Sumá al menos un colaborador'); return; }
   const desde = calFromISOInput(desdeIso);
   const hasta = hastaIso ? calFromISOInput(hastaIso) : '';
   const yd = salGetYearData(salYear);
-  yd.push({campana, desde, hasta, link, colaboradores: salFormSelectedColabs.map(c => ({...c})), observaciones: obs});
+  yd.push(salNormalizeEntry({campana, desde, hasta, links: salFormLinks.map(l => ({...l})), colaboradores: salFormSelectedColabs.map(c => ({...c})), observaciones: obs}));
   markDirty();
   salFormSelectedColabs = [];
+  salFormLinks = [];
+  document.getElementById('sal-add-link-tag').value = '';
   document.getElementById('sal-add-campana').value = '';
   document.getElementById('sal-add-desde').value = '';
   document.getElementById('sal-add-hasta').value = '';
@@ -5878,18 +5932,42 @@ function salEditObs(idx, value) {
   markDirty();
 }
 
-function salEditLink(idx, value) {
+function salSyncFirstLink(e) { e.link = ((e.links || []).find(l => l.url) || {}).url || ''; }
+function salEditLink(idx, li, field, value) {
   const yd = salGetYearData(salYear);
-  if (!yd[idx]) return;
-  yd[idx].link = (value || '').trim();
+  const e = yd[idx]; if (!e || !e.links || !e.links[li]) return;
+  e.links[li][field] = field === 'url' ? salNormUrl(value) : (value || '').trim();
+  salSyncFirstLink(e);
   markDirty();
 }
-
-function salOpenEntryLink(idx) {
+function salAddLinkToEntry(idx) {
   const yd = salGetYearData(salYear);
-  const link = yd[idx] && yd[idx].link;
-  if (!link) { showBackupToast('⚠️ Esta campaña todavía no tiene link cargado'); return; }
-  window.open(link, '_blank', 'noopener');
+  const e = yd[idx]; if (!e) return;
+  const tag = document.getElementById('sal-entry-link-tag-' + idx);
+  const urlInp = document.getElementById('sal-entry-link-url-' + idx);
+  const url = salNormUrl(urlInp && urlInp.value);
+  if (!url) { showBackupToast('⚠️ Pegá el link'); return; }
+  e.links = e.links || [];
+  e.links.push({etiqueta: (tag && tag.value || '').trim(), url});
+  salSyncFirstLink(e);
+  markDirty();
+  salRender();
+}
+function salRemoveLinkFromEntry(idx, li) {
+  const yd = salGetYearData(salYear);
+  const e = yd[idx]; if (!e || !e.links || !e.links[li]) return;
+  const l = e.links[li];
+  if (l.url && !confirm(`¿Quitar el link "${l.etiqueta || l.url}"?`)) return;
+  e.links.splice(li, 1);
+  salSyncFirstLink(e);
+  markDirty();
+  salRender();
+}
+function salOpenEntryLink(idx, li) {
+  const yd = salGetYearData(salYear);
+  const l = yd[idx] && yd[idx].links && yd[idx].links[li];
+  if (!l || !l.url) { showBackupToast('⚠️ Este link está vacío'); return; }
+  window.open(l.url, '_blank', 'noopener');
 }
 
 function salAddColabToEntry(idx) {
@@ -5945,7 +6023,7 @@ function salRenderMonthList(yd) {
     const color = LIC_MES_COLORES[mIdx];
     const entries = groups[mIdx].map(e => {
       const rango = e.hasta ? `${e.desde.split('/').slice(0,2).join('/')} - ${e.hasta.split('/').slice(0,2).join('/')}` : e.desde.split('/').slice(0,2).join('/');
-      const colabsHTML = (e.colaboradores || []).map((c,ci) => `<span class="cap-sup-chip cap-colab-chip">🧑‍💼 ${licEsc(c.nombre)} · <select class="sal-colab-horario-select" title="Cambiar horario (cambia mes a mes)" onchange="salEditColabHorario(${e.idx},${ci},this.value)">${SAL_HORARIOS.map(h => `<option value="${licEsc(h)}" ${h===c.horario?'selected':''}>${licEsc(h)}</option>`).join('')}</select><button type="button" onclick="salRemoveColabFromEntry(${e.idx},${ci})" title="Quitar">×</button></span>`).join('');
+      const colabsHTML = (e.colaboradores || []).map((c,ci) => `<span class="cap-sup-chip cap-colab-chip">🧑‍💼 ${licEsc(c.nombre)} · <select class="sal-colab-horario-select" title="Cambiar horario (cambia mes a mes)" onchange="salEditColabHorario(${e.idx},${ci},this.value)">${salHorOptions(c.horario || '')}</select><button type="button" onclick="salRemoveColabFromEntry(${e.idx},${ci})" title="Quitar">×</button></span>`).join('');
       return `
       <div class="sal-entry">
         <div class="sal-entry-top">
@@ -5953,14 +6031,21 @@ function salRenderMonthList(yd) {
           <span class="sal-entry-fecha">📅 ${licEsc(rango)}</span>
           <button type="button" class="lic-rowdel-btn" title="Eliminar campaña" onclick="salRemoveEntry(${e.idx})">🗑️</button>
         </div>
-        <div class="sal-entry-link-row">
-          <input type="url" class="sal-link-edit" value="${licEsc(e.link || '')}" placeholder="🔗 Link del script de esta campaña..." onchange="salEditLink(${e.idx},this.value)">
-          <button type="button" class="sal-link-open-btn" title="Abrir link" onclick="salOpenEntryLink(${e.idx})">🔗 Abrir</button>
+        ${(e.links || []).map((l, li) => `<div class="sal-entry-link-row">
+          <input type="text" class="sal-link-tag-edit" list="sal-link-tag-list" value="${licEsc(l.etiqueta || '')}" placeholder="🏷️ Etiqueta" title="Etiqueta del link" onchange="salEditLink(${e.idx},${li},'etiqueta',this.value)">
+          <input type="url" class="sal-link-edit" value="${licEsc(l.url || '')}" placeholder="🔗 Link..." onchange="salEditLink(${e.idx},${li},'url',this.value)">
+          <button type="button" class="sal-link-open-btn" title="Abrir link" onclick="salOpenEntryLink(${e.idx},${li})">🔗 Abrir</button>
+          <button type="button" class="sal-link-del-btn" title="Quitar link" onclick="salRemoveLinkFromEntry(${e.idx},${li})">✕</button>
+        </div>`).join('')}
+        <div class="sal-entry-link-row add">
+          <input type="text" class="sal-link-tag-edit" id="sal-entry-link-tag-${e.idx}" list="sal-link-tag-list" placeholder="🏷️ Etiqueta">
+          <input type="url" class="sal-link-edit" id="sal-entry-link-url-${e.idx}" placeholder="+ agregar otro link..." onkeydown="if(event.key==='Enter'){event.preventDefault();salAddLinkToEntry(${e.idx});}">
+          <button type="button" class="sal-link-open-btn" title="Agregar link" onclick="salAddLinkToEntry(${e.idx})">+ Link</button>
         </div>
         <div class="sal-entry-colabs">${colabsHTML}</div>
         <div class="sal-entry-addcolab">
           <input type="text" id="sal-entry-colab-input-${e.idx}" list="sal-colab-list" placeholder="+ colaborador..." onkeydown="if(event.key==='Enter'){event.preventDefault();salAddColabToEntry(${e.idx});}">
-          <select id="sal-entry-horario-${e.idx}">${SAL_HORARIOS.map(h => `<option value="${licEsc(h)}">${licEsc(h)}</option>`).join('')}</select>
+          <select id="sal-entry-horario-${e.idx}">${salHorOptions('')}</select>
           <button type="button" title="Agregar colaborador" onclick="salAddColabToEntry(${e.idx})">+</button>
         </div>
         <textarea class="sal-entry-obs-edit" placeholder="Sin observaciones — click para agregar" onchange="salEditObs(${e.idx},this.value)">${licEsc(e.observaciones || '')}</textarea>
