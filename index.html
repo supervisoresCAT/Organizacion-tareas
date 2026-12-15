@@ -621,7 +621,8 @@ body{font-family:'Inter','Segoe UI',sans-serif;background:var(--bg);color:var(--
 .sal-link-open-btn{border:1px solid var(--impulsa);background:var(--card);color:var(--impulsa);border-radius:7px;padding:5px 10px;font-weight:700;font-size:11px;cursor:pointer;white-space:nowrap;flex-shrink:0;}
 .sal-link-open-btn:hover{background:var(--impulsa-lt);}
 .sal-link-tag-edit{width:120px;flex:0 0 120px;border:1px solid var(--border);border-radius:7px;padding:5px 8px;font-family:inherit;font-size:11px;font-weight:700;color:var(--impulsa);background:var(--impulsa-lt);}
-.sal-link-tag-edit:focus{outline:none;border-color:var(--impulsa);}
+.sal-link-tag-edit:focus{outline:none;border-color:var(--impulsa);background:var(--card);}
+.sal-link-tag-edit:hover{border-color:var(--impulsa);cursor:text;}
 .sal-link-del-btn{border:1px solid var(--border);background:var(--card);color:var(--muted);border-radius:7px;padding:5px 8px;font-size:11px;cursor:pointer;flex-shrink:0;}
 .sal-link-del-btn:hover{color:#c0392b;border-color:#c0392b;}
 .sal-entry-link-row.add .sal-link-edit,.sal-entry-link-row.add .sal-link-tag-edit{border-style:dashed;background:var(--card);}
@@ -5871,7 +5872,11 @@ function salNormUrl(u) { u = (u || '').trim(); if (u && !/^[a-z][a-z0-9+.-]*:/i.
 function salRenderFormLinks() {
   const cont = document.getElementById('sal-form-links');
   if (!cont) return;
-  cont.innerHTML = salFormLinks.map((l,i) => `<span class="sal-form-link-chip" title="${licEsc(l.url)}">🔗 ${licEsc(l.etiqueta || 'Link')} <span>${licEsc(l.url)}</span><button type="button" onclick="salRemoveLinkFromForm(${i})" title="Quitar">×</button></span>`).join('');
+  cont.innerHTML = salFormLinks.map((l,i) => `<div class="sal-entry-link-row" style="width:100%;margin:0;">
+      <input type="text" class="sal-link-tag-edit" list="sal-link-tag-list" value="${licEsc(l.etiqueta || '')}" placeholder="✏️ Etiqueta" title="Editar etiqueta" oninput="salFormLinks[${i}].etiqueta=this.value.trim()">
+      <input type="url" class="sal-link-edit" value="${licEsc(l.url)}" placeholder="🔗 Link..." onchange="salFormLinks[${i}].url=salNormUrl(this.value);this.value=salFormLinks[${i}].url">
+      <button type="button" class="sal-link-del-btn" title="Quitar link" onclick="salRemoveLinkFromForm(${i})">✕</button>
+    </div>`).join('');
 }
 function salAddLinkToForm() {
   const tagInp = document.getElementById('sal-add-link-tag');
@@ -6032,13 +6037,13 @@ function salRenderMonthList(yd) {
           <button type="button" class="lic-rowdel-btn" title="Eliminar campaña" onclick="salRemoveEntry(${e.idx})">🗑️</button>
         </div>
         ${(e.links || []).map((l, li) => `<div class="sal-entry-link-row">
-          <input type="text" class="sal-link-tag-edit" list="sal-link-tag-list" value="${licEsc(l.etiqueta || '')}" placeholder="🏷️ Etiqueta" title="Etiqueta del link" onchange="salEditLink(${e.idx},${li},'etiqueta',this.value)">
+          <input type="text" class="sal-link-tag-edit" list="sal-link-tag-list" value="${licEsc(l.etiqueta || '')}" placeholder="✏️ Etiqueta" title="Tocá para editar la etiqueta" onchange="salEditLink(${e.idx},${li},'etiqueta',this.value)">
           <input type="url" class="sal-link-edit" value="${licEsc(l.url || '')}" placeholder="🔗 Link..." onchange="salEditLink(${e.idx},${li},'url',this.value)">
           <button type="button" class="sal-link-open-btn" title="Abrir link" onclick="salOpenEntryLink(${e.idx},${li})">🔗 Abrir</button>
           <button type="button" class="sal-link-del-btn" title="Quitar link" onclick="salRemoveLinkFromEntry(${e.idx},${li})">✕</button>
         </div>`).join('')}
         <div class="sal-entry-link-row add">
-          <input type="text" class="sal-link-tag-edit" id="sal-entry-link-tag-${e.idx}" list="sal-link-tag-list" placeholder="🏷️ Etiqueta">
+          <input type="text" class="sal-link-tag-edit" id="sal-entry-link-tag-${e.idx}" list="sal-link-tag-list" placeholder="✏️ Etiqueta">
           <input type="url" class="sal-link-edit" id="sal-entry-link-url-${e.idx}" placeholder="+ agregar otro link..." onkeydown="if(event.key==='Enter'){event.preventDefault();salAddLinkToEntry(${e.idx});}">
           <button type="button" class="sal-link-open-btn" title="Agregar link" onclick="salAddLinkToEntry(${e.idx})">+ Link</button>
         </div>
