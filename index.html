@@ -169,6 +169,7 @@ body{font-family:'Inter','Segoe UI',sans-serif;background:var(--bg);color:var(--
 .chip.solo7076{background:#bae6fd;color:#0c4a6e;}
 .chip.des7076{background:#fef9c3;color:#713f12;}
 .chip.r7076des{background:#fde68a;color:#92400e;}
+.chip.deslogueo{background:#ffedd5;color:#9a3412;}
 .chip.licencia{background:#f1f5f9;color:#64748b;border:1px dashed var(--border);}
 .chip.feriado-cell{background:#fef3c7;color:#92400e;opacity:.85;cursor:pointer;}
 .chip.feriado-cell:hover{opacity:1;box-shadow:0 0 0 2px rgba(146,64,14,.25) inset;}
@@ -6941,7 +6942,12 @@ const ROLES = [
   {id:'des7076',  label:'Des+7076',    cls:'des7076',   bg:'#fef9c3',fg:'#713f12'},
   {id:'r7076des', label:'7076+Des',    cls:'r7076des',  bg:'#fde68a',fg:'#92400e'},
   {id:'licencia', label:'Licencia',    cls:'licencia',  bg:'#f1f5f9',fg:'#64748b'},
+  // Solo manual (el algoritmo no lo asigna) y disponible desde enero 2027
+  {id:'deslogueo',label:'Deslogueo',   cls:'deslogueo', bg:'#ffedd5',fg:'#9a3412', desde:'2027-01-01'},
 ];
+// ¿El rol se puede elegir/mostrar en esa fecha o mes? (fd 'AAAA-MM-DD' o año+mes 0-based)
+function rotRolVigente(r, fd) { return !r.desde || (fd || '') >= r.desde; }
+function rotRolesMes(y, m) { const ult = `${y}-${String(m+1).padStart(2,'0')}-31`; return ROLES.filter(r => rotRolVigente(r, ult)); }
 const ALL_TASK_ROLES = ['bandeja','kh','entrena','r7076','solo7076','des7076','r7076des'];
 const ANTI_CONSEC_ROLES = new Set(ALL_TASK_ROLES);
 const GRUPO_TAREAS  = new Set(['bandeja','kh','entrena']);
@@ -7258,7 +7264,7 @@ function renderDuplasBanner() {
 function renderRotLegend() {
   const el=document.getElementById('rot-legend'); if(!el)return;
   el.innerHTML='<span class="lt">Roles</span>'+
-    ROLES.filter(r=>r.id!=='licencia').map(r=>`<span class="leg-pill" style="background:${r.bg};color:${r.fg}">${r.label}</span>`).join('');
+    rotRolesMes(rotYear,rotMonth).filter(r=>r.id!=='licencia').map(r=>`<span class="leg-pill" style="background:${r.bg};color:${r.fg}">${r.label}</span>`).join('');
 }
 
 function renderRotTabla(work, supFilter='') {
@@ -7365,7 +7371,7 @@ function renderRotResumen(work, supFilter='') {
   const el=document.getElementById('rot-content');
   let html='<div class="res-grid">';
   const supsToShow = supFilter ? SUPERVISORS.filter(s=>s===supFilter) : SUPERVISORS;
-  const ROLES_RESUMEN = ROLES.filter(r=>r.id!=='licencia'); // barras sin licencia
+  const ROLES_RESUMEN = rotRolesMes(rotYear,rotMonth).filter(r=>r.id!=='licencia'); // barras sin licencia
   const maxPerRole=Math.max(1,...ROLES_RESUMEN.map(r=>Math.max(...supsToShow.map(s=>days.filter(d=>getRotRole(s,d)?.id===r.id).length))));
   supsToShow.forEach(sup=>{
     const isMe = currentSupUser && sup === currentSupUser;
@@ -7422,7 +7428,7 @@ function rotOpenModal(sup, fd) {
   document.getElementById('rot-modal-sub').textContent=`${DIAS_CORTO[d.getDay()]} ${d.getDate()} de ${MESES[d.getMonth()]}`;
   rotRenderFerBox(fd);
   const rolesEl=document.getElementById('rot-modal-roles');
-  rolesEl.innerHTML=ROLES.map(r=>`
+  rolesEl.innerHTML=ROLES.filter(r=>rotRolVigente(r,fd)||rotSelectedRole===r.id).map(r=>`
     <button class="modal-role-btn ${rotSelectedRole===r.id?'selected':''}" style="background:${r.bg};color:${r.fg};" onclick="rotSelectRole('${r.id}',this)">${r.label}</button>
   `).join('');
   document.getElementById('rot-modal').style.display='flex';
@@ -7629,7 +7635,7 @@ function rotExportPDF() {
 
   const dupHTML=[{l:'07-15',s:duplas['0715']},{l:'Lun',s:duplas[1]},{l:'Mar',s:duplas[2]},{l:'Mié',s:duplas[3]},{l:'Jue',s:duplas[4]},{l:'Vie',s:duplas[5]}]
     .map(d=>`<div class="dup"><b>${d.l}:</b> ${d.s.map(x=>x.split(' ')[0]).join(' + ')}</div>`).join('');
-  const legHTML=ROLES.filter(r=>r.id!=='licencia').map(r=>`<span class="leg" style="background:${r.bg};color:${r.fg}">${r.label}</span>`).join('');
+  const legHTML=rotRolesMes(rotYear,rotMonth).filter(r=>r.id!=='licencia').map(r=>`<span class="leg" style="background:${r.bg};color:${r.fg}">${r.label}</span>`).join('');
 
   const html=`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Rotación ${mes} ${rotYear}</title><style>
   @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
