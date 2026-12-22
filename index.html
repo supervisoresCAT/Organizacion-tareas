@@ -6932,8 +6932,8 @@ function closeSidebar() { document.getElementById('sidebar').classList.remove('o
 // ══ MÓDULO 1: ROTACIÓN DIARIA ══
 // ═══════════════════════════════════════════════════════════════
 const ROLES = [
-  {id:'guardia-a',label:'Guardia A',   cls:'guardia-a', bg:'#dbeafe',fg:'#1e3a8a'},
-  {id:'guardia-b',label:'Guardia B',   cls:'guardia-b', bg:'#bfdbfe',fg:'#1e3a8a'},
+  {id:'guardia-a',label:'Guardia A',   cls:'guardia-a', bg:'#dbeafe',fg:'#1e3a8a', hasta:'2026-12-31'}, // sin guardias desde ene/2027
+  {id:'guardia-b',label:'Guardia B',   cls:'guardia-b', bg:'#bfdbfe',fg:'#1e3a8a', hasta:'2026-12-31'},
   {id:'bandeja',  label:'Bandejas',    cls:'bandeja',   bg:'#d1fae5',fg:'#064e3b'},
   {id:'kh',       label:'KH + WSP',    cls:'kh',        bg:'#ede9fe',fg:'#3b0764'},
   {id:'entrena',  label:'Entrena2+WSP',cls:'entrena',   bg:'#fce7f3',fg:'#831843'},
@@ -6946,14 +6946,17 @@ const ROLES = [
   {id:'deslogueo',label:'Deslogueo',   cls:'deslogueo', bg:'#ffedd5',fg:'#9a3412', desde:'2027-01-01'},
 ];
 // ¿El rol se puede elegir/mostrar en esa fecha o mes? (fd 'AAAA-MM-DD' o año+mes 0-based)
-function rotRolVigente(r, fd) { return !r.desde || (fd || '') >= r.desde; }
-function rotRolesMes(y, m) { const ult = `${y}-${String(m+1).padStart(2,'0')}-31`; return ROLES.filter(r => rotRolVigente(r, ult)); }
+function rotRolVigente(r, fd) { fd = fd || ''; return (!r.desde || fd >= r.desde) && (!r.hasta || fd <= r.hasta); }
+function rotRolesMes(y, m) {
+  const ym = `${y}-${String(m+1).padStart(2,'0')}`;
+  return ROLES.filter(r => (!r.desde || ym + '-31' >= r.desde) && (!r.hasta || ym + '-01' <= r.hasta));
+}
 const ALL_TASK_ROLES = ['bandeja','kh','entrena','r7076','solo7076','des7076','r7076des'];
 const ANTI_CONSEC_ROLES = new Set(ALL_TASK_ROLES);
 const GRUPO_TAREAS  = new Set(['bandeja','kh','entrena']);
 const GRUPO_LINEA   = new Set(['r7076','solo7076']);
 const GRUPO_DESLOG  = new Set(['des7076','r7076des']);
-const MAX_CONSEC_ROL_MAP = {'des7076':2,'r7076des':2,'solo7076':1,'r7076':1,'bandeja':1,'kh':1,'entrena':1};
+const MAX_CONSEC_ROL_MAP = {'des7076':2,'r7076des':2,'solo7076':1,'r7076':1,'bandeja':1,'kh':1,'entrena':1,'deslogueo':1};
 const MAX_CONSEC_GRUPO = 1;
 const SUPS_0715 = ['Lumila Perri','David Leiva'];
 const DAILY_SLOTS = ['des7076','des7076','r7076des','r7076des','solo7076','solo7076','r7076','bandeja','kh','entrena'];
@@ -7055,19 +7058,25 @@ function shuffle(arr){const a=[...arr];for(let i=a.length-1;i>0;i--){const j=Mat
 const ROT_BASE_PREFIX = '__base__|';
 function rotBaseKey(year, month) { return ROT_BASE_PREFIX + `${year}-${String(month+1).padStart(2,'0')}`; }
 function rotIsSpecialKey(k) { return typeof k === 'string' && k.startsWith('__'); }
+// v2 = foto armada con el esquema 2027 (sin guardias). Para meses desde ene/2027 una foto v1 (esquema viejo,
+// p. ej. guardada por una pestaña con la versión anterior de la página) no vale y se reemplaza.
+function rotSnapVersion(year, month) { return rotEsNuevo(year, month) ? 2 : 1; }
+function rotSnapValida(raw, year, month) {
+  try { const o = JSON.parse(raw); return (o && o.cal && (o.v || 1) >= rotSnapVersion(year, month)) ? o : null; } catch (e) { return null; }
+}
 const rotBaseSaving = {};
 async function rotSaveBaseSnap(year, month, cal) {
   const k = rotBaseKey(year, month);
-  if (rotBaseSaving[k] || rotOverrides[k]) return;
+  if (rotBaseSaving[k] || (rotOverrides[k] && rotSnapValida(rotOverrides[k], year, month))) return;
   rotBaseSaving[k] = true;
   try {
     // Si otro supervisor ya la guardó, se usa la suya (nunca se pisa una foto existente)
     const ya = await sbGetStrict('rotacion_overrides', '?select=role_id&key=eq.' + encodeURIComponent(k));
-    if (Array.isArray(ya) && ya.length && ya[0].role_id) {
+    if (Array.isArray(ya) && ya.length && ya[0].role_id && rotSnapValida(ya[0].role_id, year, month)) {
       rotOverrides[k] = ya[0].role_id; rotCalCache = {}; if (currentScreen === 'rotacion') rotRender();
       return;
     }
-    const val = JSON.stringify({ v: 1, at: new Date().toISOString(), cal });
+    const val = JSON.stringify({ v: rotSnapVersion(year, month), at: new Date().toISOString(), cal });
     const ok = await sbUpsertRetry('rotacion_overrides', { key: k, role_id: val, updated_at: new Date().toISOString() });
     if (ok) rotOverrides[k] = val;
   } catch (e) { console.error('No se pudo congelar la rotación del mes', e); }
@@ -7078,7 +7087,7 @@ function buildRotCal(year, month) {
   if (rotCalCache[key]) return rotCalCache[key];
   const raw = rotOverrides[rotBaseKey(year, month)];
   let snap = null;
-  if (raw) { try { const o = JSON.parse(raw); if (o && o.cal) snap = o.cal; } catch(e) {} }
+  if (raw) { const o = rotSnapValida(raw, year, month); if (o) snap = o.cal; }
   if (snap) {
     let fresh = null;
     const cal = {};
@@ -7096,7 +7105,89 @@ function buildRotCal(year, month) {
   if (dataLoaded) { rotCalCache[key] = cal; rotSaveBaseSnap(year, month, cal); }
   return cal;
 }
+// ══ ROTACIÓN DESDE ENERO 2027 ══
+// Sin guardias. Cada día se cubren 12 puestos con los 12 supervisores:
+// 1 KH+WSP · 1 Entrena2+WSP · 1 Bandejas · 1 Deslogueo · 3 7076 · 1 7076+Sub · 2 Des+7076 · 2 7076+Des
+// Reglas: nadie repite la misma tarea dos días seguidos; los de 07-15 (SUPS_0715) nunca 7076+Des;
+// todos tienen al menos 1 Deslogueo en el mes; el resto, lo más parejo posible por tarea en el mes.
+const ROT_NUEVO_DESDE = '2027-01';
+function rotEsNuevo(year, month) { return `${year}-${String(month+1).padStart(2,'0')}` >= ROT_NUEVO_DESDE; }
+const DAILY_SLOTS_2027 = ['kh','entrena','bandeja','deslogueo','solo7076','solo7076','solo7076','r7076','des7076','des7076','r7076des','r7076des'];
+function rotRng(seed) { let x = seed >>> 0; return () => { x = (Math.imul(x, 1664525) + 1013904223) >>> 0; return x / 4294967296; }; }
+// Asignación de costo mínimo (húngaro) para una matriz cuadrada: devuelve fila → columna
+function rotHungarian(a) {
+  const n = a.length, INF = 1e18, u = new Array(n+1).fill(0), v = new Array(n+1).fill(0), p = new Array(n+1).fill(0), way = new Array(n+1).fill(0);
+  for (let i = 1; i <= n; i++) {
+    p[0] = i; let j0 = 0; const minv = new Array(n+1).fill(INF), used = new Array(n+1).fill(false);
+    do {
+      used[j0] = true; const i0 = p[j0]; let delta = INF, j1 = 0;
+      for (let j = 1; j <= n; j++) if (!used[j]) {
+        const cur = a[i0-1][j-1] - u[i0] - v[j];
+        if (cur < minv[j]) { minv[j] = cur; way[j] = j0; }
+        if (minv[j] < delta) { delta = minv[j]; j1 = j; }
+      }
+      for (let j = 0; j <= n; j++) { if (used[j]) { u[p[j]] += delta; v[j] -= delta; } else minv[j] -= delta; }
+      j0 = j1;
+    } while (p[j0] !== 0);
+    do { const j1 = way[j0]; p[j0] = p[j1]; j0 = j1; } while (j0);
+  }
+  const res = new Array(n);
+  for (let j = 1; j <= n; j++) if (p[j]) res[p[j]-1] = j-1;
+  return res;
+}
+function buildRotCal2027(year, month) {
+  const work = getWorkDays(year, month).filter(d => !isHoliday(d));
+  const N = work.length, sups = SUPERVISORS.slice(), n = sups.length;
+  const slots = DAILY_SLOTS_2027.slice(0, n);
+  while (slots.length < n) slots.push('solo7076');
+  const roles = [...new Set(slots)];
+  const rc = {}; slots.forEach(r => rc[r] = (rc[r] || 0) + 1);
+  const proh = (s, r) => r === 'r7076des' && SUPS_0715.includes(s);
+  const n0715 = sups.filter(s => SUPS_0715.includes(s)).length;
+  const desPer = (rc['r7076des'] || 0) * N / Math.max(1, n - n0715);
+  const capOtro = {}; sups.forEach(s => capOtro[s] = N - (SUPS_0715.includes(s) ? 0 : desPer));
+  const sumCap = sups.reduce((t, s) => t + capOtro[s], 0) || 1;
+  const tgt = {};
+  sups.forEach(s => { tgt[s] = {}; roles.forEach(r => {
+    tgt[s][r] = r === 'r7076des' ? (proh(s, r) ? 0 : desPer) : rc[r] * N * capOtro[s] / sumCap;
+  }); });
+  // Último día del mes anterior (si ya es del esquema nuevo y está congelado), para no repetir tarea
+  const prevLast = {};
+  const pm = month === 0 ? 11 : month - 1, py = month === 0 ? year - 1 : year;
+  if (rotEsNuevo(py, pm)) {
+    try {
+      const raw = rotOverrides[rotBaseKey(py, pm)]; const o = raw ? JSON.parse(raw) : null;
+      if (o && o.cal) { const ks = Object.keys(o.cal).sort(); const ld = o.cal[ks[ks.length - 1]] || {}; sups.forEach(s => prevLast[s] = ld[s] || null); }
+    } catch (e) {}
+  }
+  let best = null;
+  for (let it = 0; it < 120; it++) {
+    const rnd = rotRng(year * 1000 + month * 37 + it * 7919 + 11);
+    const cnt = {}; sups.forEach(s => { cnt[s] = {}; roles.forEach(r => cnt[s][r] = 0); });
+    const last = {...prevLast}; const cal = {}; let viol = 0;
+    work.forEach((d, di) => {
+      const frac = (di + 1) / N, resto = N - di;
+      const cost = sups.map(s => slots.map(r => {
+        if (proh(s, r)) return 1e9;
+        let c = (cnt[s][r] + 1 - tgt[s][r] * frac);
+        if (last[s] === r) c += 1e6;
+        // Deslogueo mínimo 1 por mes: urge más a medida que se acaba el mes
+        if (r === 'deslogueo' && cnt[s].deslogueo === 0) c -= 3 * frac + (resto <= n ? 5 : 0);
+        return c + rnd() * 0.35;
+      }));
+      const asg = rotHungarian(cost);
+      const day = {};
+      sups.forEach((s, i) => { const r = slots[asg[i]]; day[s] = r; if (last[s] === r) viol++; cnt[s][r]++; last[s] = r; });
+      cal[fmtDate(d)] = day;
+    });
+    let score = viol * 1e5;
+    sups.forEach(s => { if (cnt[s].deslogueo === 0) score += 1e4; roles.forEach(r => { const e = cnt[s][r] - tgt[s][r]; score += e * e; }); });
+    if (!best || score < best.score) best = { score, cal };
+  }
+  return best ? best.cal : {};
+}
 function buildRotCalFresh(year, month) {
+  if (rotEsNuevo(year, month)) return buildRotCal2027(year, month);
   const workdays = getWorkDays(year, month).filter(d=>!isHoliday(d));
   const wdCount  = workdays.length;
   const mc = {}; const consec = {}; const consecGrupo = {};
@@ -7251,8 +7342,9 @@ function rotRender() {
 }
 
 function renderDuplasBanner() {
-  const duplas=getDuplasForMonth(rotYear,rotMonth);
   const el=document.getElementById('rot-duplas-bar'); if(!el)return;
+  if (rotEsNuevo(rotYear,rotMonth)) { el.innerHTML='<div class="duplas-bar-title">Sin guardias · reparto parejo de tareas · todos con al menos 1 Deslogueo en el mes</div>'; return; }
+  const duplas=getDuplasForMonth(rotYear,rotMonth);
   const items=[
     {l:'07-15',s:duplas['0715']},{l:'Lun',s:duplas[1]},{l:'Mar',s:duplas[2]},
     {l:'Mié',s:duplas[3]},{l:'Jue',s:duplas[4]},{l:'Vie',s:duplas[5]},
@@ -7665,7 +7757,7 @@ function rotExportPDF() {
   @media print{body{background:white;padding:10px;}.pb{display:none;}.ch,.av,.hdr{-webkit-print-color-adjust:exact;print-color-adjust:exact;}@page{size:A4 landscape;margin:10mm;}}
   </style></head><body><div class="page">
   <div class="hdr"><div><h1>Rotación de Tareas Mensuales</h1><p>Jerárquicos Salud · Supervisores</p></div><div class="hdr-r">${mes} ${rotYear}<small>Generado el ${new Date().toLocaleDateString('es-AR')}</small></div></div>
-  <div class="dc"><div class="dt">Duplas del mes</div>${dupHTML}</div>
+  ${rotEsNuevo(rotYear,rotMonth) ? '' : `<div class="dc"><div class="dt">Duplas del mes</div>${dupHTML}</div>`}
   ${tablaHTML}
   <div class="lc"><div class="lt">Referencias</div><div class="lw">${legHTML}</div></div>
   <div class="pb"><button onclick="window.print()">🖨️ Imprimir / Guardar como PDF</button></div>
