@@ -198,6 +198,23 @@ body{font-family:'Inter','Segoe UI',sans-serif;background:var(--bg);color:var(--
 
 /* modal */
 .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:200;display:flex;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(3px);}
+.rot-cell-active .chip,.rot-cell-active.rot-day-item .rot-day-chip{outline:3px solid #f59e0b;outline-offset:2px;box-shadow:0 0 0 7px rgba(245,158,11,.25);position:relative;z-index:1;}
+tr.rot-row-active>td{background:rgba(245,158,11,.10)!important;}
+th.rot-col-active{background:#f59e0b!important;color:#fff!important;}
+#rot-modal{background:rgba(0,0,0,.22);backdrop-filter:none;}
+#rot-modal .modal-box{max-width:560px;max-height:92vh;overflow:auto;}
+.rot-det{border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin:4px 0 14px;font-size:11px;background:var(--bg,#f8fafc);}
+.rot-det-top{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-bottom:8px;}
+.rot-det-top b{color:var(--muted,#64748b);font-weight:600;margin-right:4px;}
+.rot-det-chip{display:inline-block;padding:2px 8px;border-radius:7px;font-weight:700;font-size:10.5px;}
+.rot-det-sec{font-weight:800;font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted,#64748b);margin:8px 0 4px;}
+.rot-det-dia{display:grid;grid-template-columns:repeat(3,1fr);gap:3px 8px;}
+.rot-det-dia div{display:flex;justify-content:space-between;gap:4px;align-items:center;padding:1px 4px;border-radius:6px;}
+.rot-det-dia div.yo{background:rgba(245,158,11,.18);font-weight:800;}
+.rot-det-mes{display:flex;flex-wrap:wrap;gap:4px;}
+.rot-det-warn{margin-top:8px;color:#b45309;font-weight:700;}
+.rot-det-warn:empty{display:none;}
+@media(max-width:560px){.rot-det-dia{grid-template-columns:repeat(2,1fr);}}
 .modal-box{background:white;border-radius:var(--radius-lg);padding:24px;max-width:400px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.2);}
 .modal-title{font-size:15px;font-weight:800;margin-bottom:4px;color:var(--text);}
 .modal-sub{font-size:11px;color:var(--muted);margin-bottom:16px;}
@@ -2530,6 +2547,7 @@ function logout() { location.reload(); }
   <div class="modal-box">
     <div class="modal-title" id="rot-modal-title">Ajustar asignación</div>
     <div class="modal-sub" id="rot-modal-sub"></div>
+    <div id="rot-modal-detail"></div>
     <div class="rot-fer-box" id="rot-modal-fer"></div>
     <div class="modal-roles" id="rot-modal-roles"></div>
     <div class="modal-actions">
@@ -7165,24 +7183,53 @@ function rotSups0715Mes(year, month) {
 function buildRotCal2027(year, month) {
   const work = getWorkDays(year, month).filter(d => !isHoliday(d));
   const N = work.length, sups = SUPERVISORS.slice(), n = sups.length;
-  const slots = DAILY_SLOTS_2027.slice(0, n);
-  while (slots.length < n) slots.push('solo7076');
-  const roles = [...new Set(slots)];
-  const rc = {}; slots.forEach(r => rc[r] = (rc[r] || 0) + 1);
+  const baseSlots = DAILY_SLOTS_2027.slice(0, n);
+  while (baseSlots.length < n) baseSlots.push('solo7076');
+  const roles = [...new Set(baseSlots)];
   const s0715 = rotSups0715Mes(year, month) || [];
   const proh = (s, r) => r === 'r7076des' && s0715.includes(s);
-  const n0715 = sups.filter(s => s0715.includes(s)).length;
-  const desPer = (rc['r7076des'] || 0) * N / Math.max(1, n - n0715);
-  // Objetivos: TODOS iguales en Deslogueo, iguales en la suma Des+7076 + 7076+Des (los de 07-15 la
-  // completan solo con Des+7076) e iguales en el resto de las tareas.
   const DES_GRP = ['des7076','r7076des'];
-  const desSumTgt = ((rc['des7076'] || 0) + (rc['r7076des'] || 0)) * N / n;
-  const tgt = {};
-  sups.forEach(s => { tgt[s] = {}; roles.forEach(r => {
-    if (r === 'r7076des') tgt[s][r] = proh(s, r) ? 0 : desPer;
-    else if (r === 'des7076') tgt[s][r] = desSumTgt - (proh(s, 'r7076des') ? 0 : desPer);
-    else tgt[s][r] = rc[r] * N / n;
-  }); });
+  // ── Armado de cada día teniendo en cuenta los ajustes manuales ya cargados ──
+  // Licencia (o cualquier ajuste que no sea una tarea del día) = ausente: se saca un puesto de 7076
+  // (si no hay más 7076, uno de 7076+Sub). Un ajuste manual a una tarea = ese puesto ya está cubierto.
+  const dias = work.map(d => {
+    const fd = fmtDate(d);
+    const slots = baseSlots.slice(); const fijos = {}; const libres = [];
+    sups.forEach(s => {
+      const ov = rotOverrides[`${s}|${fd}`];
+      if (ov === undefined) { libres.push(s); return; }
+      const i = ov ? slots.indexOf(ov) : -1;
+      if (i >= 0) { slots.splice(i, 1); fijos[s] = ov; }
+      else fijos[s] = null; // ausente (licencia u otro)
+    });
+    while (slots.length > libres.length) {
+      let i = slots.lastIndexOf('solo7076'); if (i < 0) i = slots.lastIndexOf('r7076'); if (i < 0) i = slots.length - 1;
+      slots.splice(i, 1);
+    }
+    while (slots.length < libres.length) slots.push('solo7076');
+    // Parte justa del día para cada presente (para que el mes quede parejo entre los que trabajaron)
+    const pres = sups.filter(s => fijos[s] !== null);
+    const all = slots.concat(Object.values(fijos).filter(Boolean));
+    const k = {}; all.forEach(r => k[r] = (k[r] || 0) + 1);
+    const presNo07 = pres.filter(s => !s0715.includes(s)).length || 1;
+    const share = {};
+    pres.forEach(s => {
+      share[s] = {};
+      roles.forEach(r => share[s][r] = (k[r] || 0) / pres.length);
+      share[s].r7076des = proh(s, 'r7076des') ? 0 : (k.r7076des || 0) / presNo07;
+      share[s].des7076 = ((k.des7076 || 0) + (k.r7076des || 0)) / pres.length - share[s].r7076des;
+    });
+    return { fd, slots, fijos, libres, share };
+  });
+  // Esperado acumulado por día
+  const exp = {}, tgt = {}, presTot = {};
+  sups.forEach(s => { tgt[s] = {}; roles.forEach(r => tgt[s][r] = 0); presTot[s] = 0; });
+  dias.forEach(dd => {
+    Object.keys(dd.share).forEach(s => { presTot[s]++; roles.forEach(r => tgt[s][r] += dd.share[s][r]); });
+    dd.exp = {}; sups.forEach(s => { dd.exp[s] = {...tgt[s]}; dd.expSum = dd.expSum || {}; dd.expSum[s] = tgt[s].des7076 + tgt[s].r7076des; });
+  });
+  sups.forEach(s => { let rest = presTot[s]; dias.forEach(dd => { dd.resto = dd.resto || {}; dd.resto[s] = rest; if (dd.share[s]) rest--; }); });
+  const tgtSum = {}; sups.forEach(s => tgtSum[s] = tgt[s].des7076 + tgt[s].r7076des);
   // Último día del mes anterior (si ya es del esquema nuevo y está congelado), para no repetir tarea
   const prevLast = {};
   const pm = month === 0 ? 11 : month - 1, py = month === 0 ? year - 1 : year;
@@ -7197,28 +7244,32 @@ function buildRotCal2027(year, month) {
     const rnd = rotRng(year * 1000 + month * 37 + it * 7919 + 11);
     const cnt = {}; sups.forEach(s => { cnt[s] = {}; roles.forEach(r => cnt[s][r] = 0); });
     const last = {...prevLast}; const cal = {}; let viol = 0;
-    work.forEach((d, di) => {
-      const frac = (di + 1) / N, resto = N - di;
-      const cost = sups.map(s => slots.map(r => {
-        if (proh(s, r)) return 1e9;
-        let c = (cnt[s][r] + 1 - tgt[s][r] * frac);
-        if (r === 'deslogueo') c *= 2;
-        if (DES_GRP.includes(r)) c += 2 * (cnt[s].des7076 + cnt[s].r7076des + 1 - desSumTgt * frac);
-        if (last[s] === r) c += 1e6;
-        // Deslogueo mínimo 1 por mes: urge más a medida que se acaba el mes
-        if (r === 'deslogueo' && cnt[s].deslogueo === 0) c -= 3 * frac + (resto <= n ? 5 : 0);
-        return c + rnd() * 0.35;
-      }));
-      const asg = rotHungarian(cost);
+    dias.forEach(dd => {
       const day = {};
-      sups.forEach((s, i) => { const r = slots[asg[i]]; day[s] = r; if (last[s] === r) viol++; cnt[s][r]++; last[s] = r; });
-      cal[fmtDate(d)] = day;
+      Object.entries(dd.fijos).forEach(([s, r]) => { if (r) { cnt[s][r]++; day[s] = r; } last[s] = r; });
+      if (dd.libres.length) {
+        const cost = dd.libres.map(s => dd.slots.map(r => {
+          if (proh(s, r)) return 1e9;
+          const ex = dd.exp[s];
+          let c = (cnt[s][r] + 1 - ex[r]);
+          if (r === 'deslogueo') c *= 2;
+          if (DES_GRP.includes(r)) c += 2 * (cnt[s].des7076 + cnt[s].r7076des + 1 - dd.expSum[s]);
+          if (last[s] === r) c += 1e6;
+          // Deslogueo mínimo 1 por mes: urge más cuando quedan pocos días
+          if (r === 'deslogueo' && cnt[s].deslogueo === 0) c -= 3 * (1 - dd.resto[s] / Math.max(1, presTot[s])) + (dd.resto[s] <= n ? 5 : 0);
+          return c + rnd() * 0.35;
+        }));
+        const asg = rotHungarian(cost);
+        dd.libres.forEach((s, i) => { const r = dd.slots[asg[i]]; day[s] = r; if (last[s] === r) viol++; cnt[s][r]++; last[s] = r; });
+      }
+      cal[dd.fd] = day;
     });
     let score = viol * 1e5;
     sups.forEach(s => {
+      if (!presTot[s]) return;
       if (cnt[s].deslogueo === 0) score += 1e4;
       roles.forEach(r => { const e = cnt[s][r] - tgt[s][r]; score += e * e; });
-      const eD = cnt[s].deslogueo - tgt[s].deslogueo, eS = cnt[s].des7076 + cnt[s].r7076des - desSumTgt;
+      const eD = cnt[s].deslogueo - tgt[s].deslogueo, eS = cnt[s].des7076 + cnt[s].r7076des - tgtSum[s];
       score += 20 * (Math.max(0, Math.abs(eD) - 0.5) ** 2) + 20 * (Math.max(0, Math.abs(eS) - 0.5) ** 2) + 2 * eS * eS;
     });
     if (!best || score < best.score) best = { score, cal };
@@ -7421,11 +7472,11 @@ function renderRotTabla(work, supFilter='') {
       const fd=fmtDate(d);
       const r=getRotRole(sup,d);
       if(isHoliday(d)){
-        if(r)html+=`<td><span class="chip ${r.cls}" style="background:${r.bg};color:${r.fg}" onclick="rotOpenModal('${sup}','${fd}')" title="Feriado con asignación manual">${r.label}</span></td>`;
-        else html+=`<td><span class="chip feriado-cell" onclick="rotOpenModal('${sup}','${fd}')" title="Feriado — click para asignar si se mueve la fecha">Fer.</span></td>`;
+        if(r)html+=`<td><span class="chip ${r.cls}" style="background:${r.bg};color:${r.fg}" onclick="rotOpenModal('${sup}','${fd}',this)" title="Feriado con asignación manual">${r.label}</span></td>`;
+        else html+=`<td><span class="chip feriado-cell" onclick="rotOpenModal('${sup}','${fd}',this)" title="Feriado — click para asignar si se mueve la fecha">Fer.</span></td>`;
         return;
       }
-      if(r)html+=`<td><span class="chip ${r.cls}" style="background:${r.bg};color:${r.fg}" onclick="rotOpenModal('${sup}','${fd}')">${r.label}</span></td>`;
+      if(r)html+=`<td><span class="chip ${r.cls}" style="background:${r.bg};color:${r.fg}" onclick="rotOpenModal('${sup}','${fd}',this)">${r.label}</span></td>`;
       else html+=`<td><span class="dash-cell">—</span></td>`;
     });
     html+=`</tr>`;
@@ -7458,10 +7509,10 @@ function renderRotTabla(work, supFilter='') {
       if (r) {
         cardsHtml += `<div class="rot-day-item">
           <span class="rot-day-lbl">${lbl}</span>
-          <span class="rot-day-chip" style="background:${r.bg};color:${r.fg}" onclick="rotOpenModal('${sup}','${fd}')">${r.label}</span>
+          <span class="rot-day-chip" style="background:${r.bg};color:${r.fg}" onclick="rotOpenModal('${sup}','${fd}',this)">${r.label}</span>
         </div>`;
       } else if (isHoliday(d)) {
-        cardsHtml += `<div class="rot-day-item"><span class="rot-day-lbl">${lbl}</span><span class="rot-day-chip" style="background:#fef3c7;color:#92400e;cursor:pointer;" onclick="rotOpenModal('${sup}','${fd}')" title="Feriado — click para asignar si se mueve la fecha">Fer.</span></div>`;
+        cardsHtml += `<div class="rot-day-item"><span class="rot-day-lbl">${lbl}</span><span class="rot-day-chip" style="background:#fef3c7;color:#92400e;cursor:pointer;" onclick="rotOpenModal('${sup}','${fd}',this)" title="Feriado — click para asignar si se mueve la fecha">Fer.</span></div>`;
       } else {
         cardsHtml += `<div class="rot-day-item"><span class="rot-day-lbl">${lbl}</span><span class="rot-day-chip" style="background:var(--bg);color:var(--muted)">—</span></div>`;
       }
@@ -7491,11 +7542,11 @@ function renderRotSemanal(work, supFilter='') {
         const fd=fmtDate(d);
         const r=getRotRole(sup,d);
         if(isHoliday(d)){
-          if(r)html+=`<td><span class="chip ${r.cls}" style="background:${r.bg};color:${r.fg}" onclick="rotOpenModal('${sup}','${fd}')" title="Feriado con asignación manual">${r.label}</span></td>`;
-          else html+=`<td><span class="chip feriado-cell" onclick="rotOpenModal('${sup}','${fd}')" title="Feriado — click para asignar si se mueve la fecha">Fer.</span></td>`;
+          if(r)html+=`<td><span class="chip ${r.cls}" style="background:${r.bg};color:${r.fg}" onclick="rotOpenModal('${sup}','${fd}',this)" title="Feriado con asignación manual">${r.label}</span></td>`;
+          else html+=`<td><span class="chip feriado-cell" onclick="rotOpenModal('${sup}','${fd}',this)" title="Feriado — click para asignar si se mueve la fecha">Fer.</span></td>`;
           return;
         }
-        if(r)html+=`<td><span class="chip ${r.cls}" style="background:${r.bg};color:${r.fg}" onclick="rotOpenModal('${sup}','${fd}')">${r.label}</span></td>`;
+        if(r)html+=`<td><span class="chip ${r.cls}" style="background:${r.bg};color:${r.fg}" onclick="rotOpenModal('${sup}','${fd}',this)">${r.label}</span></td>`;
         else html+=`<td><span class="dash-cell">—</span></td>`;
       });
       html+=`</tr>`;
@@ -7559,13 +7610,60 @@ function renderRotAlerts(work) {
 }
 
 // Modal rotación
-function rotOpenModal(sup, fd) {
+// ── Detalle de la celda que se está modificando ──
+function rotClearActiveCell() {
+  document.querySelectorAll('.rot-cell-active,.rot-row-active,.rot-col-active').forEach(e => e.classList.remove('rot-cell-active','rot-row-active','rot-col-active'));
+}
+function rotMarkActiveCell(el) {
+  rotClearActiveCell(); if (!el) return;
+  const item = el.closest('.rot-day-item'); if (item) { item.classList.add('rot-cell-active'); return; }
+  const td = el.closest('td'); if (!td) return;
+  td.classList.add('rot-cell-active');
+  const tr = td.closest('tr'); if (tr) tr.classList.add('rot-row-active');
+  const table = td.closest('table');
+  if (table && table.tHead && table.tHead.rows[0] && table.tHead.rows[0].cells[td.cellIndex]) table.tHead.rows[0].cells[td.cellIndex].classList.add('rot-col-active');
+}
+function rotChipHTML(r) { return r ? `<span class="rot-det-chip" style="background:${r.bg};color:${r.fg}">${r.label}</span>` : '<span class="rot-det-chip" style="background:#f1f5f9;color:#94a3b8">—</span>'; }
+let rotModalVecinos = { prev: null, next: null };
+function rotRenderModalDetail(sup, fd) {
+  const el = document.getElementById('rot-modal-detail'); if (!el) return;
+  const work = getWorkDays(rotYear, rotMonth).filter(d => !isHoliday(d));
+  const idx = work.findIndex(d => fmtDate(d) === fd);
+  const dObj = new Date(fd + 'T12:00:00');
+  const actual = getRotRole(sup, dObj);
+  const manual = rotOverrides[`${sup}|${fd}`] !== undefined;
+  const prev = idx > 0 ? getRotRole(sup, work[idx-1]) : null;
+  const next = idx >= 0 && idx < work.length - 1 ? getRotRole(sup, work[idx+1]) : null;
+  rotModalVecinos = { prev: prev && prev.id, next: next && next.id };
+  const diaHTML = SUPERVISORS.map(s => {
+    const r = getRotRole(s, dObj);
+    return `<div class="${supEnFecha(s,fd) === sup ? 'yo' : ''}"><span>${s.split(' ')[0]}</span>${rotChipHTML(r)}</div>`;
+  }).join('');
+  const cnt = {};
+  work.forEach(d => { const r = getRotRole(sup, d); if (r) cnt[r.id] = (cnt[r.id] || 0) + 1; });
+  const mesHTML = rotRolesMes(rotYear, rotMonth).filter(r => cnt[r.id]).map(r => `<span class="rot-det-chip" style="background:${r.bg};color:${r.fg}">${r.label}: ${cnt[r.id]}</span>`).join('') || '<span style="color:#94a3b8">Sin tareas en el mes</span>';
+  el.innerHTML = `<div class="rot-det">
+    <div class="rot-det-top">
+      <span><b>Ahora:</b>${rotChipHTML(actual)} <span style="color:#94a3b8">${manual ? '· ajuste manual' : '· automática'}</span></span>
+      <span><b>Día anterior:</b>${idx > 0 ? rotChipHTML(prev) : '<span style="color:#94a3b8">—</span>'}</span>
+      <span><b>Día siguiente:</b>${idx >= 0 && idx < work.length - 1 ? rotChipHTML(next) : '<span style="color:#94a3b8">—</span>'}</span>
+    </div>
+    <div class="rot-det-sec">Todos ese día</div>
+    <div class="rot-det-dia">${diaHTML}</div>
+    <div class="rot-det-sec">${sup.split(' ')[0]} en ${MESES[rotMonth]}</div>
+    <div class="rot-det-mes">${mesHTML}</div>
+    <div class="rot-det-warn" id="rot-det-warn"></div>
+  </div>`;
+}
+function rotOpenModal(sup, fd, el) {
+  rotMarkActiveCell(el);
   sup=supEnFecha(sup,fd); // los ajustes se guardan con el nombre que corresponde a ese día
   rotModalSup=sup; rotModalDate=fd; rotSelectedRole=rotOverrides[`${sup}|${fd}`]||null;
   const d=new Date(fd+'T12:00:00');
   document.getElementById('rot-modal-title').textContent=sup;
   document.getElementById('rot-modal-sub').textContent=`${DIAS_CORTO[d.getDay()]} ${d.getDate()} de ${MESES[d.getMonth()]}`;
   rotRenderFerBox(fd);
+  rotRenderModalDetail(sup, fd);
   const rolesEl=document.getElementById('rot-modal-roles');
   rolesEl.innerHTML=ROLES.filter(r=>rotRolVigente(r,fd)||rotSelectedRole===r.id).map(r=>`
     <button class="modal-role-btn ${rotSelectedRole===r.id?'selected':''}" style="background:${r.bg};color:${r.fg};" onclick="rotSelectRole('${r.id}',this)">${r.label}</button>
@@ -7576,6 +7674,14 @@ function rotSelectRole(rid, btn) {
   rotSelectedRole=rid;
   document.querySelectorAll('.modal-role-btn').forEach(b=>b.classList.remove('selected'));
   btn.classList.add('selected');
+  const w = document.getElementById('rot-det-warn');
+  if (w) {
+    const r = ROLES.find(x => x.id === rid), msgs = [];
+    if (rid && rid === rotModalVecinos.prev) msgs.push(`repite la tarea del día anterior (${r.label})`);
+    if (rid && rid === rotModalVecinos.next) msgs.push(`repite la tarea del día siguiente (${r.label})`);
+    if (rid === 'r7076des' && rotEsNuevo(rotYear, rotMonth) && (rotSups0715Mes(rotYear, rotMonth) || []).includes(rotModalSup)) msgs.push('está de 07 a 15 y no debería ir a 7076+Des');
+    w.textContent = msgs.length ? '⚠️ Ojo: ' + msgs.join(' · ') : '';
+  }
 }
 // Reintenta una vez más si el primer intento falla (conexión inestable / mobile data).
 async function sbUpsertRetry(table, body, tries = 2) {
@@ -7614,7 +7720,7 @@ async function rotClearOverride() {
   if(ok) logRotChange(rotModalSup, rotModalDate, oldRole, null);
   else showBackupToast('⚠️ No se pudo guardar este cambio — revisá tu conexión e intentá de nuevo');
 }
-function rotCloseModal() { document.getElementById('rot-modal').style.display='none'; }
+function rotCloseModal() { document.getElementById('rot-modal').style.display='none'; rotClearActiveCell(); }
 
 // ── Feriado manual (todo el día, para los 12 supervisores) ──
 function rotRenderFerBox(fd) {
