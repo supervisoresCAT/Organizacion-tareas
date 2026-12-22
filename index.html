@@ -7221,6 +7221,7 @@ function buildRotCal2027(year, month) {
     });
     return { fd, slots, fijos, libres, share };
   });
+  dias.forEach((dd, i) => { dd.sigFijo = i < dias.length - 1 ? dias[i+1].fijos : null; });
   // Esperado acumulado por día
   const exp = {}, tgt = {}, presTot = {};
   sups.forEach(s => { tgt[s] = {}; roles.forEach(r => tgt[s][r] = 0); presTot[s] = 0; });
@@ -7255,6 +7256,7 @@ function buildRotCal2027(year, month) {
           if (r === 'deslogueo') c *= 2;
           if (DES_GRP.includes(r)) c += 2 * (cnt[s].des7076 + cnt[s].r7076des + 1 - dd.expSum[s]);
           if (last[s] === r) c += 1e6;
+          if (dd.sigFijo && dd.sigFijo[s] === r) c += 1e6; // tampoco igual al ajuste manual del día siguiente
           // Deslogueo mínimo 1 por mes: urge más cuando quedan pocos días
           if (r === 'deslogueo' && cnt[s].deslogueo === 0) c -= 3 * (1 - dd.resto[s] / Math.max(1, presTot[s])) + (dd.resto[s] <= n ? 5 : 0);
           return c + rnd() * 0.35;
