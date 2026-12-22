@@ -7173,11 +7173,15 @@ function buildRotCal2027(year, month) {
   const proh = (s, r) => r === 'r7076des' && s0715.includes(s);
   const n0715 = sups.filter(s => s0715.includes(s)).length;
   const desPer = (rc['r7076des'] || 0) * N / Math.max(1, n - n0715);
-  const capOtro = {}; sups.forEach(s => capOtro[s] = N - (s0715.includes(s) ? 0 : desPer));
-  const sumCap = sups.reduce((t, s) => t + capOtro[s], 0) || 1;
+  // Objetivos: TODOS iguales en Deslogueo, iguales en la suma Des+7076 + 7076+Des (los de 07-15 la
+  // completan solo con Des+7076) e iguales en el resto de las tareas.
+  const DES_GRP = ['des7076','r7076des'];
+  const desSumTgt = ((rc['des7076'] || 0) + (rc['r7076des'] || 0)) * N / n;
   const tgt = {};
   sups.forEach(s => { tgt[s] = {}; roles.forEach(r => {
-    tgt[s][r] = r === 'r7076des' ? (proh(s, r) ? 0 : desPer) : rc[r] * N * capOtro[s] / sumCap;
+    if (r === 'r7076des') tgt[s][r] = proh(s, r) ? 0 : desPer;
+    else if (r === 'des7076') tgt[s][r] = desSumTgt - (proh(s, 'r7076des') ? 0 : desPer);
+    else tgt[s][r] = rc[r] * N / n;
   }); });
   // Último día del mes anterior (si ya es del esquema nuevo y está congelado), para no repetir tarea
   const prevLast = {};
@@ -7198,6 +7202,8 @@ function buildRotCal2027(year, month) {
       const cost = sups.map(s => slots.map(r => {
         if (proh(s, r)) return 1e9;
         let c = (cnt[s][r] + 1 - tgt[s][r] * frac);
+        if (r === 'deslogueo') c *= 2;
+        if (DES_GRP.includes(r)) c += 2 * (cnt[s].des7076 + cnt[s].r7076des + 1 - desSumTgt * frac);
         if (last[s] === r) c += 1e6;
         // Deslogueo mínimo 1 por mes: urge más a medida que se acaba el mes
         if (r === 'deslogueo' && cnt[s].deslogueo === 0) c -= 3 * frac + (resto <= n ? 5 : 0);
@@ -7209,7 +7215,12 @@ function buildRotCal2027(year, month) {
       cal[fmtDate(d)] = day;
     });
     let score = viol * 1e5;
-    sups.forEach(s => { if (cnt[s].deslogueo === 0) score += 1e4; roles.forEach(r => { const e = cnt[s][r] - tgt[s][r]; score += e * e; }); });
+    sups.forEach(s => {
+      if (cnt[s].deslogueo === 0) score += 1e4;
+      roles.forEach(r => { const e = cnt[s][r] - tgt[s][r]; score += e * e; });
+      const eD = cnt[s].deslogueo - tgt[s].deslogueo, eS = cnt[s].des7076 + cnt[s].r7076des - desSumTgt;
+      score += 20 * (Math.max(0, Math.abs(eD) - 0.5) ** 2) + 20 * (Math.max(0, Math.abs(eS) - 0.5) ** 2) + 2 * eS * eS;
+    });
     if (!best || score < best.score) best = { score, cal };
   }
   return best ? best.cal : {};
