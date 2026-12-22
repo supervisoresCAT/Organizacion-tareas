@@ -7101,8 +7101,12 @@ function buildRotCal(year, month) {
     return cal;
   }
   const cal = buildRotCalFresh(year, month);
-  // Solo se congela con los datos del servidor ya cargados (si no, faltarían los feriados manuales)
-  if (dataLoaded) { rotCalCache[key] = cal; rotSaveBaseSnap(year, month, cal); }
+  // Solo se congela con los datos del servidor ya cargados (si no, faltarían los feriados manuales).
+  // Desde 2027, además, hace falta la Planilla de Horarios del mes (de ahí salen los de 07 a 15).
+  if (dataLoaded) {
+    rotCalCache[key] = cal;
+    if (!rotEsNuevo(year, month) || rotSups0715Mes(year, month)) rotSaveBaseSnap(year, month, cal);
+  }
   return cal;
 }
 // ══ ROTACIÓN DESDE ENERO 2027 ══
@@ -7135,6 +7139,29 @@ function rotHungarian(a) {
   for (let j = 1; j <= n; j++) if (p[j]) res[p[j]-1] = j-1;
   return res;
 }
+// Los de 07 a 15 del mes se toman de la Planilla de Horarios de ese mes (los que tienen 07 a 15
+// en la mayoría de sus días). null = la planilla del mes todavía no está cargada.
+function rotSups0715Mes(year, month) {
+  const ym = `${year}-${String(month+1).padStart(2,'0')}`;
+  const pd = (typeof phSavedData !== 'undefined') ? phSavedData[ym] : null;
+  if (!pd || !Array.isArray(pd.states) || !pd.states.length) return null;
+  const tot = {}, h07 = {};
+  pd.states.forEach(st => {
+    const t = (st.tmText || '').trim(); if (!t || t === '-') return;
+    tot[st.sIdx] = (tot[st.sIdx] || 0) + 1;
+    if (t === '07:00 a 15:00') h07[st.sIdx] = (h07[st.sIdx] || 0) + 1;
+  });
+  const f1 = `${ym}-01`;
+  const out = [];
+  Object.keys(h07).forEach(i => {
+    if (h07[i] * 2 >= tot[i]) {
+      const base = PH_NOMBRES_BASE[i]; if (!base) return;
+      const nm = (typeof supEnFecha === 'function') ? supEnFecha(base, f1) : base;
+      if (SUPERVISORS.includes(nm)) out.push(nm); else if (SUPERVISORS.includes(base)) out.push(base);
+    }
+  });
+  return out.length ? out : null;
+}
 function buildRotCal2027(year, month) {
   const work = getWorkDays(year, month).filter(d => !isHoliday(d));
   const N = work.length, sups = SUPERVISORS.slice(), n = sups.length;
@@ -7142,10 +7169,11 @@ function buildRotCal2027(year, month) {
   while (slots.length < n) slots.push('solo7076');
   const roles = [...new Set(slots)];
   const rc = {}; slots.forEach(r => rc[r] = (rc[r] || 0) + 1);
-  const proh = (s, r) => r === 'r7076des' && SUPS_0715.includes(s);
-  const n0715 = sups.filter(s => SUPS_0715.includes(s)).length;
+  const s0715 = rotSups0715Mes(year, month) || [];
+  const proh = (s, r) => r === 'r7076des' && s0715.includes(s);
+  const n0715 = sups.filter(s => s0715.includes(s)).length;
   const desPer = (rc['r7076des'] || 0) * N / Math.max(1, n - n0715);
-  const capOtro = {}; sups.forEach(s => capOtro[s] = N - (SUPS_0715.includes(s) ? 0 : desPer));
+  const capOtro = {}; sups.forEach(s => capOtro[s] = N - (s0715.includes(s) ? 0 : desPer));
   const sumCap = sups.reduce((t, s) => t + capOtro[s], 0) || 1;
   const tgt = {};
   sups.forEach(s => { tgt[s] = {}; roles.forEach(r => {
@@ -7343,7 +7371,15 @@ function rotRender() {
 
 function renderDuplasBanner() {
   const el=document.getElementById('rot-duplas-bar'); if(!el)return;
-  if (rotEsNuevo(rotYear,rotMonth)) { el.innerHTML='<div class="duplas-bar-title">Sin guardias · reparto parejo de tareas · todos con al menos 1 Deslogueo en el mes</div>'; return; }
+  if (rotEsNuevo(rotYear,rotMonth)) {
+    const s07 = rotSups0715Mes(rotYear,rotMonth);
+    const congelado = !!rotSnapValida(rotOverrides[rotBaseKey(rotYear,rotMonth)]||'null', rotYear, rotMonth);
+    el.innerHTML='<div class="duplas-bar-title">Sin guardias · reparto parejo · todos con al menos 1 Deslogueo</div>' +
+      (s07 ? `<span class="dupla-pill"><b>07-15 (de la Planilla):</b> ${s07.map(x=>x.split(' ')[0]).join(' + ')} · sin 7076+Des</span>`
+           : '') +
+      (!congelado && !s07 ? '<span class="dupla-pill" style="border-color:#f59e0b;color:#b45309;">⚠️ Falta cargar la Planilla de Horarios de este mes: la rotación es provisoria hasta que esté cargada</span>' : '');
+    return;
+  }
   const duplas=getDuplasForMonth(rotYear,rotMonth);
   const items=[
     {l:'07-15',s:duplas['0715']},{l:'Lun',s:duplas[1]},{l:'Mar',s:duplas[2]},
